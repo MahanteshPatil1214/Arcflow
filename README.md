@@ -53,7 +53,8 @@ ruff check .                    # lint
 ### Full stack with Docker
 
 ```bash
-docker compose up --build       # PostgreSQL + backend
+cp .env.example .env       # set POSTGRES_PASSWORD first (never committed)
+docker compose up --build   # PostgreSQL + backend
 ```
 
 ## Development process
