@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Camera, initialCamera, panBy, zoomAt } from './camera'
-import { drawGrid } from './grid'
+import { demoScene } from './demoScene'
+import { render } from './renderer'
+import type { Scene } from './types'
 
 const WHEEL_ZOOM_SPEED = 0.002
 
@@ -13,6 +15,11 @@ function isTypingTarget(): boolean {
   )
 }
 
+interface CanvasProps {
+  /** Elements to render; defaults to the Phase 1 demo scene. */
+  scene?: Scene
+}
+
 /**
  * The infinite canvas viewport: dot grid background with camera controls.
  *
@@ -20,7 +27,7 @@ function isTypingTarget(): boolean {
  * - Ctrl/Cmd + wheel (or trackpad pinch): zoom at the cursor
  * - Space + drag, or middle-button drag: pan
  */
-export default function Canvas() {
+export default function Canvas({ scene = demoScene }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const spacePressed = useRef(false)
   const [camera, setCamera] = useState<Camera>(initialCamera)
@@ -41,7 +48,7 @@ export default function Canvas() {
     return () => observer.disconnect()
   }, [])
 
-  // Redraw the grid whenever the camera or viewport size changes.
+  // Redraw whenever the camera, viewport size or scene changes.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || size.width === 0 || size.height === 0) return
@@ -54,10 +61,8 @@ export default function Canvas() {
     canvas.style.width = `${size.width}px`
     canvas.style.height = `${size.height}px`
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, size.width, size.height)
-    drawGrid(ctx, size.width, size.height, camera)
-  }, [camera, size])
+    render(ctx, scene, camera, size.width, size.height, dpr)
+  }, [camera, size, scene])
 
   // Camera input handling.
   useEffect(() => {

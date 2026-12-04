@@ -52,30 +52,52 @@ export interface BaseElement {
   groupId?: string
 }
 
-/** Rectangle, ellipse and diamond: defined by their bounding box. */
-export interface BoxElement extends BaseElement {
-  type: 'rectangle' | 'ellipse' | 'diamond'
+export interface RectangleElement extends BaseElement {
+  type: 'rectangle'
 }
 
-/** Line and arrow: defined by their two endpoints. */
+export interface EllipseElement extends BaseElement {
+  type: 'ellipse'
+}
+
+export interface DiamondElement extends BaseElement {
+  type: 'diamond'
+}
+
 export interface LineElement extends BaseElement {
-  type: 'line' | 'arrow'
+  type: 'line'
   from: Point
   to: Point
 }
 
-/** Freehand strokes: an arbitrary polyline. */
+export interface ArrowElement extends BaseElement {
+  type: 'arrow'
+  from: Point
+  to: Point
+}
+
 export interface FreehandElement extends BaseElement {
   type: 'freehand'
   points: Point[]
 }
 
-/** Text: a positioned text block (uses x/y/w/h as its box). */
 export interface TextElement extends BaseElement {
   type: 'text'
 }
 
-export type Element = BoxElement | LineElement | FreehandElement | TextElement
+export type BoxElement = RectangleElement | EllipseElement | DiamondElement
+
+export type Element =
+  | RectangleElement
+  | EllipseElement
+  | DiamondElement
+  | LineElement
+  | ArrowElement
+  | FreehandElement
+  | TextElement
+
+/** The element interface matching a specific `type` literal. */
+export type ElementOfType<T extends ElementType> = Extract<Element, { type: T }>
 
 /** The saved document: a plain JSON list of elements. */
 export interface Scene {

@@ -1,0 +1,108 @@
+import { createDefaultStyle, type Scene } from './types'
+
+/**
+ * Hardcoded demo scene so the renderer always has something to draw.
+ *
+ * Temporary scaffolding for Phase 1: it is replaced by the tool-driven
+ * scene (tool state machine, Phase 1.7) and the editor store (Phase 2).
+ */
+export const demoScene: Scene = {
+  elements: [
+    {
+      id: 'demo-rectangle',
+      type: 'rectangle',
+      x: 80,
+      y: 80,
+      w: 200,
+      h: 120,
+      rotation: 0,
+      style: createDefaultStyle(),
+      text: 'Rectangle',
+    },
+    {
+      id: 'demo-rectangle-rotated',
+      type: 'rectangle',
+      x: 330,
+      y: 90,
+      w: 190,
+      h: 110,
+      rotation: 20,
+      style: createDefaultStyle(),
+      text: 'Rotated 20°',
+    },
+    {
+      id: 'demo-ellipse',
+      type: 'ellipse',
+      x: 90,
+      y: 250,
+      w: 210,
+      h: 140,
+      rotation: 0,
+      style: createDefaultStyle(),
+      text: 'Ellipse',
+    },
+    {
+      id: 'demo-diamond',
+      type: 'diamond',
+      x: 350,
+      y: 255,
+      w: 190,
+      h: 135,
+      rotation: 0,
+      style: createDefaultStyle(),
+      text: 'Diamond',
+    },
+    {
+      id: 'demo-line',
+      type: 'line',
+      x: 80,
+      y: 440,
+      w: 220,
+      h: 60,
+      rotation: 0,
+      style: createDefaultStyle(),
+      from: { x: 80, y: 440 },
+      to: { x: 300, y: 500 },
+    },
+    {
+      id: 'demo-arrow',
+      type: 'arrow',
+      x: 350,
+      y: 440,
+      w: 230,
+      h: 60,
+      rotation: 0,
+      style: createDefaultStyle(),
+      from: { x: 350, y: 440 },
+      to: { x: 580, y: 500 },
+    },
+    {
+      id: 'demo-freehand',
+      type: 'freehand',
+      x: 630,
+      y: 80,
+      w: 170,
+      h: 130,
+      rotation: 0,
+      style: createDefaultStyle(),
+      points: [
+        { x: 640, y: 190 },
+        { x: 670, y: 100 },
+        { x: 710, y: 180 },
+        { x: 750, y: 90 },
+        { x: 790, y: 170 },
+      ],
+    },
+    {
+      id: 'demo-text',
+      type: 'text',
+      x: 630,
+      y: 270,
+      w: 200,
+      h: 40,
+      rotation: 0,
+      style: createDefaultStyle(),
+      text: 'Text element',
+    },
+  ],
+}
