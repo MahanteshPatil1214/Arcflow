@@ -1,8 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { DiamondElement, EllipseElement, RectangleElement, Style } from '../engine/types'
+import type {
+  ArrowElement,
+  DiamondElement,
+  EllipseElement,
+  FreehandElement,
+  LineElement,
+  RectangleElement,
+  Style,
+} from '../engine/types'
 import { createDefaultStyle } from '../engine/types'
+import { arrow } from './arrow'
 import { diamond } from './diamond'
 import { ellipse } from './ellipse'
+import { freehand } from './freehand'
+import { line } from './line'
 import { rectangle } from './rectangle'
 
 function style(overrides: Partial<Style> = {}): Style {
@@ -131,5 +142,108 @@ describe('diamond', () => {
     diamond.draw(ctx, { ...element, style: style({ fill: '#fef3c7' }) })
 
     expect(ctx.fill).toHaveBeenCalled()
+  })
+})
+
+describe('line', () => {
+  const element: LineElement = {
+    id: 'l',
+    type: 'line',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: style(),
+    from: { x: 0, y: 0 },
+    to: { x: 100, y: 50 },
+  }
+
+  it('hit tests near the segment, not across the bbox', () => {
+    expect(line.hitTest(element, { x: 50, y: 25 })).toBe(true) // on the segment
+    expect(line.hitTest(element, { x: 50, y: 29 })).toBe(true) // within padding
+    expect(line.hitTest(element, { x: 50, y: 45 })).toBe(false) // bbox but far from line
+  })
+
+  it('draws a single segment', () => {
+    const ctx = mockCtx()
+    line.draw(ctx, element)
+
+    expect(ctx.moveTo).toHaveBeenCalledWith(0, 0)
+    expect(ctx.lineTo).toHaveBeenCalledWith(100, 50)
+    expect(ctx.stroke).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('arrow', () => {
+  const element: ArrowElement = {
+    id: 'a',
+    type: 'arrow',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 0,
+    rotation: 0,
+    style: style(),
+    from: { x: 0, y: 0 },
+    to: { x: 100, y: 0 },
+  }
+
+  it('hit tests the shaft', () => {
+    expect(arrow.hitTest(element, { x: 50, y: 0 })).toBe(true)
+    expect(arrow.hitTest(element, { x: 50, y: 30 })).toBe(false)
+  })
+
+  it('draws the shaft and a two-branch head', () => {
+    const ctx = mockCtx()
+    arrow.draw(ctx, element)
+
+    expect(ctx.moveTo).toHaveBeenCalledWith(0, 0)
+    expect(ctx.lineTo).toHaveBeenCalledWith(100, 0)
+    // shaft + two head branches
+    expect(ctx.stroke).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('freehand', () => {
+  const element: FreehandElement = {
+    id: 'f',
+    type: 'freehand',
+    x: 0,
+    y: 0,
+    w: 40,
+    h: 20,
+    rotation: 0,
+    style: style(),
+    points: [
+      { x: 0, y: 0 },
+      { x: 20, y: 20 },
+      { x: 40, y: 5 },
+    ],
+  }
+
+  it('hit tests near any segment of the stroke', () => {
+    expect(freehand.hitTest(element, { x: 10, y: 10 })).toBe(true)
+    expect(freehand.hitTest(element, { x: 10, y: 30 })).toBe(false)
+  })
+
+  it('draws the polyline in one path', () => {
+    const ctx = mockCtx()
+    freehand.draw(ctx, element)
+
+    expect(ctx.moveTo).toHaveBeenCalledWith(0, 0)
+    expect(ctx.lineTo).toHaveBeenCalledWith(20, 20)
+    expect(ctx.lineTo).toHaveBeenCalledWith(40, 5)
+    expect(ctx.stroke).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws a single-point stroke without throwing', () => {
+    const ctx = mockCtx()
+    const dot: FreehandElement = {
+      ...element,
+      points: [{ x: 5, y: 5 }],
+    }
+    expect(() => freehand.draw(ctx, dot)).not.toThrow()
+    expect(ctx.stroke).toHaveBeenCalledTimes(1)
   })
 })
