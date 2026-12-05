@@ -1,29 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
+import Toolbar from '../tools/Toolbar'
+import { commitDraft, createDraft, updateDraft } from '../tools/drawing'
+import {
+  cursorFor,
+  initialToolState,
+  inputMode,
+  isDrawingTool,
+  toolReducer,
+  TOOL_HOTKEYS,
+} from '../tools/state'
 import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
 import { elementAtPoint } from './registry'
-import type { Element, ElementType, Scene, Style } from './types'
-import { commitDraft, createDraft, updateDraft, type DrawingTool } from '../tools/drawing'
+import type { Element, ElementType, Point, Scene, Style } from './types'
 
 // Built-in shapes register themselves with the engine's shape registry.
 registerShapes()
 
 const WHEEL_ZOOM_SPEED = 0.002
-
-/** Temporary key bindings; the tool state machine arrives in Phase 1.7. */
-const TOOL_KEYS: Record<string, DrawingTool> = {
-  KeyL: 'line',
-  KeyA: 'arrow',
-  KeyF: 'freehand',
-}
-
-function defaultCursor(tool: DrawingTool): string {
-  return tool === 'select' ? '' : 'crosshair'
-}
 
 function isTypingTarget(): boolean {
   const el = document.activeElement
@@ -55,37 +53,38 @@ interface EditingState {
 }
 
 /**
- * The infinite canvas viewport: dot grid background with camera controls.
+ * The infinite canvas viewport: dot grid background, camera controls,
+ * the tool toolbar and inline text editing.
  *
  * Camera:
  * - Wheel: pan (two-finger scroll / trackpad)
  * - Ctrl/Cmd + wheel (or trackpad pinch): zoom at the cursor
- * - Space + drag, or middle-button drag: pan
+ * - Space + drag, middle-button drag, or the Pan tool: pan
  *
- * Drawing (temporary bindings until the Phase 1.7 toolbar):
- * - L / A / F: line, arrow, freehand tool — drag to draw, Escape to stop
- *
- * Text:
- * - Double-click a shape to edit its label, or empty canvas to add text;
- *   Enter (or clicking away) commits, Escape discards.
+ * Tools (toolbar buttons or hotkeys, see `TOOL_HOTKEYS`):
+ * - V select · H pan · R rect · O ellipse · D diamond
+ * - L line · A arrow · F freehand · T text · Escape resets to select
+ * - Shape tools: drag to draw
+ * - Text tool: click to add text; double-click any element to edit it
  */
 export default function Canvas({ scene = demoScene, onElementsChange }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const spacePressed = useRef(false)
-  const toolRef = useRef<DrawingTool>('select')
   const drawingRef = useRef(false)
   const draftRef = useRef<Element | null>(null)
+  const draftOriginRef = useRef<Point>({ x: 0, y: 0 })
+  const panningRef = useRef(false)
+  const panLastRef = useRef({ x: 0, y: 0 })
   const elementsRef = useRef<Element[]>(scene.elements)
-
-  const [camera, setCamera] = useState<Camera>(initialCamera)
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  const [tool, setTool] = useState<DrawingTool>('select')
-  const [elements, setElements] = useState<Element[]>(scene.elements)
-  const [draft, setDraftState] = useState<Element | null>(null)
-  const [editing, setEditing] = useState<EditingState | null>(null)
   // The ref is the commit-time source of truth: blur can fire during
   // unmount after Escape, when the state closure is already stale.
   const editingRef = useRef<EditingState | null>(null)
+
+  const [toolState, dispatchTool] = useReducer(toolReducer, initialToolState)
+  const [camera, setCamera] = useState<Camera>(initialCamera)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [elements, setElements] = useState<Element[]>(scene.elements)
+  const [draft, setDraftState] = useState<Element | null>(null)
+  const [editing, setEditing] = useState<EditingState | null>(null)
 
   const closeEditing = () => {
     editingRef.current = null
@@ -131,6 +130,21 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     applyElements(elementsRef.current.map((el) => (el.id === current.id ? updated : el)))
   }
 
+  /** Start an inline edit for a brand-new text element at `world`. */
+  const openTextEditor = useCallback((world: Point) => {
+    const created = createText(world)
+    const next: EditingState = {
+      id: created.id,
+      value: '',
+      box: { x: created.x, y: created.y, w: created.w, h: created.h },
+      existing: false,
+      elementType: 'text',
+      style: created.style,
+    }
+    editingRef.current = next
+    setEditing(next)
+  }, [])
+
   // Track the container size so the canvas (and grid) follows the viewport.
   useEffect(() => {
     const container = canvasRef.current?.parentElement
@@ -163,22 +177,17 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     render(ctx, view, camera, size.width, size.height, dpr)
   }, [camera, size, elements, draft])
 
-  // Cursor for the active drawing tool (space/pan cursors override this).
+  // Cursor for the active tool (pan drags override it with 'grabbing').
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas || spacePressed.current) return
-    canvas.style.cursor = defaultCursor(tool)
-  }, [tool])
+    if (!canvas || panningRef.current) return
+    canvas.style.cursor = cursorFor(toolState)
+  }, [toolState])
 
-  // Camera and drawing input handling.
+  // Camera, drawing and text input handling.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-
-    const setToolState = (next: DrawingTool) => {
-      toolRef.current = next
-      setTool(next)
-    }
 
     const setDraft = (next: Element | null) => {
       draftRef.current = next
@@ -200,32 +209,22 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       )
     }
 
-    // Double-click a shape to edit its label, or empty canvas to start a text element.
+    // Double-click a shape to edit its label, or empty canvas to add text.
     const onDoubleClick = (event: MouseEvent) => {
-      if (toolRef.current !== 'select') return
+      if (toolState.active !== 'select' || toolState.spacePan) return
       const world = worldPointFromEvent(event)
       const hit = elementAtPoint({ elements: elementsRef.current }, world)
-
-      let next: EditingState
-      if (hit) {
-        next = {
-          id: hit.id,
-          value: hit.text ?? '',
-          box: { x: hit.x, y: hit.y, w: hit.w, h: hit.h },
-          existing: true,
-          elementType: hit.type,
-          style: hit.style,
-        }
-      } else {
-        const created = createText(world)
-        next = {
-          id: created.id,
-          value: '',
-          box: { x: created.x, y: created.y, w: created.w, h: created.h },
-          existing: false,
-          elementType: 'text',
-          style: created.style,
-        }
+      if (!hit) {
+        openTextEditor(world)
+        return
+      }
+      const next: EditingState = {
+        id: hit.id,
+        value: hit.text ?? '',
+        box: { x: hit.x, y: hit.y, w: hit.w, h: hit.h },
+        existing: true,
+        elementType: hit.type,
+        style: hit.style,
       }
       editingRef.current = next
       setEditing(next)
@@ -236,31 +235,21 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
 
       if (event.code === 'Space') {
         event.preventDefault()
-        if (!spacePressed.current) {
-          spacePressed.current = true
-          canvas.style.cursor = 'grab'
-        }
-        return
-      }
-
-      const nextTool = TOOL_KEYS[event.code]
-      if (nextTool) {
-        event.preventDefault()
-        setToolState(nextTool)
+        dispatchTool({ type: 'space', pressed: true })
         return
       }
       if (event.code === 'Escape') {
-        setToolState('select')
+        dispatchTool({ type: 'escape' })
+        return
+      }
+      if (TOOL_HOTKEYS[event.code]) {
+        event.preventDefault()
+        dispatchTool({ type: 'hotkey', code: event.code })
       }
     }
+
     const onKeyUp = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return
-      spacePressed.current = false
-      if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = defaultCursor(toolRef.current)
-    }
-    const onWindowBlur = () => {
-      spacePressed.current = false
-      if (canvas.style.cursor !== 'grabbing') canvas.style.cursor = defaultCursor(toolRef.current)
+      if (event.code === 'Space') dispatchTool({ type: 'space', pressed: false })
     }
 
     const onWheel = (event: WheelEvent) => {
@@ -278,48 +267,61 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       }
     }
 
-    let panning = false
-    let last = { x: 0, y: 0 }
-
     const onPointerDown = (event: PointerEvent) => {
-      const wantsPan = event.button === 1 || (event.button === 0 && spacePressed.current)
+      const mode = inputMode(toolState)
+
+      const wantsPan = event.button === 1 || (event.button === 0 && mode === 'pan')
       if (wantsPan) {
         event.preventDefault()
-        panning = true
-        last = { x: event.clientX, y: event.clientY }
+        panningRef.current = true
+        panLastRef.current = { x: event.clientX, y: event.clientY }
         canvas.setPointerCapture(event.pointerId)
         canvas.style.cursor = 'grabbing'
         return
       }
 
       if (event.button !== 0) return
-      const draftElement = createDraft(toolRef.current, worldPointFromEvent(event))
+      const world = worldPointFromEvent(event)
+
+      if (mode === 'text') {
+        event.preventDefault()
+        openTextEditor(world)
+        return
+      }
+      if (mode !== 'draw') return
+
+      const tool = toolState.active
+      if (!isDrawingTool(tool)) return
+      const draftElement = createDraft(tool, world)
       if (!draftElement) return
       event.preventDefault()
       drawingRef.current = true
+      draftOriginRef.current = world
       canvas.setPointerCapture(event.pointerId)
       setDraft(draftElement)
     }
 
     const onPointerMove = (event: PointerEvent) => {
-      if (panning) {
-        const dx = event.clientX - last.x
-        const dy = event.clientY - last.y
-        last = { x: event.clientX, y: event.clientY }
+      if (panningRef.current) {
+        const dx = event.clientX - panLastRef.current.x
+        const dy = event.clientY - panLastRef.current.y
+        panLastRef.current = { x: event.clientX, y: event.clientY }
         setCamera((current) => panBy(current, dx, dy))
         return
       }
       if (!drawingRef.current) return
-      setDraft(updateDraft(draftRef.current, worldPointFromEvent(event)))
+      setDraft(
+        updateDraft(draftRef.current, worldPointFromEvent(event), draftOriginRef.current),
+      )
     }
 
     const onPointerUp = (event: PointerEvent) => {
-      if (panning) {
-        panning = false
+      if (panningRef.current) {
+        panningRef.current = false
         if (canvas.hasPointerCapture(event.pointerId)) {
           canvas.releasePointerCapture(event.pointerId)
         }
-        canvas.style.cursor = spacePressed.current ? 'grab' : defaultCursor(toolRef.current)
+        canvas.style.cursor = cursorFor(toolState)
       }
 
       if (!drawingRef.current) return
@@ -334,7 +336,6 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
 
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
-    window.addEventListener('blur', onWindowBlur)
     canvas.addEventListener('wheel', onWheel, { passive: false })
     canvas.addEventListener('dblclick', onDoubleClick)
     canvas.addEventListener('pointerdown', onPointerDown)
@@ -345,7 +346,6 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
-      window.removeEventListener('blur', onWindowBlur)
       canvas.removeEventListener('wheel', onWheel)
       canvas.removeEventListener('dblclick', onDoubleClick)
       canvas.removeEventListener('pointerdown', onPointerDown)
@@ -353,13 +353,17 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerUp)
     }
-    // `camera` is a dependency so world-point conversion never goes stale;
-    // tool and element state are reached through refs.
-  }, [camera, onElementsChange])
+    // `camera`/`toolState` are dependencies so world-point conversion and
+    // input modes never go stale; element/draft state is reached via refs.
+  }, [camera, toolState, onElementsChange, openTextEditor])
 
   return (
     <div className="canvas-container">
       <canvas ref={canvasRef} data-testid="canvas" />
+      <Toolbar
+        active={toolState.active}
+        onSelect={(tool) => dispatchTool({ type: 'activate', tool })}
+      />
       {editing && (
         <textarea
           data-testid="inline-editor"

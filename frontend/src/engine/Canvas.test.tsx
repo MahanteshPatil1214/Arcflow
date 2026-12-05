@@ -219,3 +219,114 @@ describe('Canvas inline text editing', () => {
     expect(onElementsChange).not.toHaveBeenCalled()
   })
 })
+
+describe('Canvas tool switching', () => {
+  beforeEach(stubCanvas)
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    render(<Canvas scene={{ elements: [] }} onElementsChange={onElementsChange} />)
+    return { canvas: screen.getByTestId('canvas'), onElementsChange }
+  }
+
+  function activeTool(): string | null {
+    const pressed = document.querySelector('.toolbar-button[aria-pressed="true"]')
+    return pressed?.textContent ?? null
+  }
+
+  it('renders the toolbar with select active by default', () => {
+    setup()
+    expect(screen.getByRole('toolbar', { name: 'Tools' })).toBeTruthy()
+    expect(activeTool()).toBe('Select')
+  })
+
+  it('switches the active tool when a toolbar button is clicked', () => {
+    setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
+    expect(activeTool()).toBe('Rect')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Draw' }))
+    expect(activeTool()).toBe('Draw')
+  })
+
+  it('switches the active tool via hotkeys', () => {
+    setup()
+
+    fireEvent.keyDown(window, { code: 'KeyO' })
+    expect(activeTool()).toBe('Ellipse')
+
+    fireEvent.keyDown(window, { code: 'KeyT' })
+    expect(activeTool()).toBe('Text')
+
+    fireEvent.keyDown(window, { code: 'Escape' })
+    expect(activeTool()).toBe('Select')
+  })
+
+  it('draws a rectangle with the tool picked from the toolbar', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 40, clientY: 50 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 140, clientY: 120 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1 })
+
+    expect(onElementsChange).toHaveBeenCalledTimes(1)
+    expect(onElementsChange.mock.calls.at(-1)?.[0][0]).toMatchObject({
+      type: 'rectangle',
+      x: 40,
+      y: 50,
+      w: 100,
+      h: 70,
+    })
+  })
+
+  it('keeps drawing after Space is released', () => {
+    const { canvas, onElementsChange } = setup()
+
+    // Space-hold pans; releasing it returns to the previously chosen tool.
+    fireEvent.keyDown(window, { code: 'KeyD' })
+    fireEvent.keyDown(window, { code: 'Space' })
+    fireEvent.keyUp(window, { code: 'Space' })
+    expect(activeTool()).toBe('Diamond')
+
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 60, clientY: 60 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1 })
+
+    expect(onElementsChange.mock.calls.at(-1)?.[0][0]).toMatchObject({
+      type: 'diamond',
+      w: 50,
+      h: 50,
+    })
+  })
+
+  it('pans with the pan tool instead of drawing', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pan' }))
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 80, clientY: 40 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1 })
+
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('opens the text editor with a single click in the text tool', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Text' }))
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 25, clientY: 35 })
+
+    expect(screen.getByTestId('inline-editor')).toBeTruthy()
+    fireEvent.change(screen.getByTestId('inline-editor'), { target: { value: 'Label' } })
+    fireEvent.keyDown(screen.getByTestId('inline-editor'), { key: 'Enter' })
+
+    expect(onElementsChange.mock.calls.at(-1)?.[0][0]).toMatchObject({
+      type: 'text',
+      text: 'Label',
+      x: 25,
+      y: 35,
+    })
+  })
+})

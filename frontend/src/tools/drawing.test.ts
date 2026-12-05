@@ -28,10 +28,6 @@ describe('createDraft', () => {
     expect(draft.points).toEqual([{ x: 5, y: 5 }])
     expect(draft.id).toBeTruthy()
   })
-
-  it('creates nothing for the select tool', () => {
-    expect(createDraft('select', { x: 0, y: 0 })).toBeNull()
-  })
 })
 
 describe('updateDraft', () => {
@@ -86,5 +82,59 @@ describe('commitDraft', () => {
   it('discards a freehand stroke shorter than the minimum', () => {
     const dot = updateDraft(createDraft('freehand', { x: 0, y: 0 }), { x: 1, y: 0 })
     expect(commitDraft(dot)).toBeNull()
+  })
+})
+
+describe('box shape drafts', () => {
+  const origin = { x: 100, y: 200 }
+
+  it('creates a zero-size box at the pointer-down point', () => {
+    for (const tool of ['rectangle', 'ellipse', 'diamond'] as const) {
+      expect(createDraft(tool, origin)).toMatchObject({
+        type: tool,
+        x: 100,
+        y: 200,
+        w: 0,
+        h: 0,
+        rotation: 0,
+      })
+    }
+  })
+
+  it('normalises the box while dragging in any direction', () => {
+    const draft = createDraft('rectangle', origin)
+
+    // Drag up-left: the box grows towards the origin, never negative.
+    expect(updateDraft(draft, { x: 40, y: 150 }, origin)).toMatchObject({
+      x: 40,
+      y: 150,
+      w: 60,
+      h: 50,
+    })
+
+    // Drag down-right.
+    expect(updateDraft(draft, { x: 130, y: 260 }, origin)).toMatchObject({
+      x: 100,
+      y: 200,
+      w: 30,
+      h: 60,
+    })
+  })
+
+  it('commits only boxes with both dimensions', () => {
+    const draft = createDraft('ellipse', origin)
+    const grown = updateDraft(draft, { x: 140, y: 230 }, origin)
+
+    expect(commitDraft(grown)).not.toBeNull()
+    expect(commitDraft(updateDraft(draft, { x: 140, y: 200 }, origin))).toBeNull() // flat
+    expect(commitDraft(draft)).toBeNull() // untouched
+  })
+
+  it('keeps the drag direction independent of repeated updates', () => {
+    let draft: Element | null = createDraft('diamond', origin)
+    draft = updateDraft(draft, { x: 150, y: 210 }, origin)
+    draft = updateDraft(draft, { x: 60, y: 240 }, origin)
+
+    expect(draft).toMatchObject({ x: 60, y: 200, w: 40, h: 40 })
   })
 })
