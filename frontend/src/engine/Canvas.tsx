@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { registerShapes } from '../shapes'
 import { type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
 import type { Scene } from './types'
+
+// Built-in shapes register themselves with the engine's shape registry.
+registerShapes()
 
 const WHEEL_ZOOM_SPEED = 0.002
 
