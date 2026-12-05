@@ -1,5 +1,6 @@
 import type { ShapeHandlers } from '../engine/registry'
 import type { DiamondElement } from '../engine/types'
+import { drawShapeLabel } from './label'
 import { applyFill, applyStroke } from './style'
 
 export const diamond: ShapeHandlers<DiamondElement> = {
@@ -17,6 +18,7 @@ export const diamond: ShapeHandlers<DiamondElement> = {
     if (applyFill(ctx, style)) ctx.fill()
     applyStroke(ctx, style)
     ctx.stroke()
+    drawShapeLabel(ctx, element)
   },
 
   hitTest(element, point) {

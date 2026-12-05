@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Canvas from './Canvas'
-import type { Element } from './types'
+import { createDefaultStyle, type Element, type RectangleElement } from './types'
 
 function setup() {
   const onElementsChange = vi.fn()
@@ -13,26 +13,28 @@ function committedElements(onElementsChange: ReturnType<typeof vi.fn>): Element[
   return onElementsChange.mock.calls.at(-1)?.[0] ?? []
 }
 
-describe('Canvas drawing', () => {
-  beforeEach(() => {
-    // jsdom has no canvas implementation; the engine guards on a null context.
-    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      value: () => null,
-      configurable: true,
-    })
-    Object.defineProperty(HTMLCanvasElement.prototype, 'setPointerCapture', {
-      value: () => undefined,
-      configurable: true,
-    })
-    Object.defineProperty(HTMLCanvasElement.prototype, 'releasePointerCapture', {
-      value: () => undefined,
-      configurable: true,
-    })
-    Object.defineProperty(HTMLCanvasElement.prototype, 'hasPointerCapture', {
-      value: () => true,
-      configurable: true,
-    })
+/** jsdom has no canvas implementation; the engine guards on a null context. */
+function stubCanvas(): void {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    value: () => null,
+    configurable: true,
   })
+  Object.defineProperty(HTMLCanvasElement.prototype, 'setPointerCapture', {
+    value: () => undefined,
+    configurable: true,
+  })
+  Object.defineProperty(HTMLCanvasElement.prototype, 'releasePointerCapture', {
+    value: () => undefined,
+    configurable: true,
+  })
+  Object.defineProperty(HTMLCanvasElement.prototype, 'hasPointerCapture', {
+    value: () => true,
+    configurable: true,
+  })
+}
+
+describe('Canvas drawing', () => {
+  beforeEach(stubCanvas)
 
   it('draws an arrow with the arrow tool', () => {
     const { canvas, onElementsChange } = setup()
@@ -109,6 +111,110 @@ describe('Canvas drawing', () => {
     fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 0, clientY: 0 })
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 100, clientY: 100 })
     fireEvent.pointerUp(canvas, { button: 0, pointerId: 1 })
+
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('Canvas inline text editing', () => {
+  beforeEach(stubCanvas)
+
+  const rect: RectangleElement = {
+    id: 'rect1',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+
+  function setupWith(elements: Element[]) {
+    const onElementsChange = vi.fn()
+    render(<Canvas scene={{ elements }} onElementsChange={onElementsChange} />)
+    return { canvas: screen.getByTestId('canvas'), onElementsChange }
+  }
+
+  it('opens the editor over the shape on double click', () => {
+    const { canvas } = setupWith([rect])
+
+    // Camera starts at (0, 0, zoom 1), so screen === world.
+    fireEvent.doubleClick(canvas, { clientX: 50, clientY: 25 })
+
+    const editor = screen.getByTestId('inline-editor')
+    expect(editor).toBeTruthy()
+    expect((editor as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('commits a label edit on Enter', () => {
+    const { canvas, onElementsChange } = setupWith([rect])
+
+    fireEvent.doubleClick(canvas, { clientX: 50, clientY: 25 })
+    fireEvent.change(screen.getByTestId('inline-editor'), { target: { value: 'Node' } })
+    fireEvent.keyDown(screen.getByTestId('inline-editor'), { key: 'Enter' })
+
+    expect(screen.queryByTestId('inline-editor')).toBeNull()
+    expect(onElementsChange).toHaveBeenCalledTimes(1)
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      id: 'rect1',
+      type: 'rectangle',
+      text: 'Node',
+    })
+  })
+
+  it('commits a label edit when focus leaves the editor', () => {
+    const { canvas, onElementsChange } = setupWith([rect])
+
+    fireEvent.doubleClick(canvas, { clientX: 50, clientY: 25 })
+    fireEvent.change(screen.getByTestId('inline-editor'), { target: { value: 'Blurred' } })
+    fireEvent.blur(screen.getByTestId('inline-editor'))
+
+    expect(screen.queryByTestId('inline-editor')).toBeNull()
+    expect(committedElements(onElementsChange)[0]).toMatchObject({ text: 'Blurred' })
+  })
+
+  it('does not report an unchanged label', () => {
+    const { canvas, onElementsChange } = setupWith([{ ...rect, text: 'Same' }])
+
+    fireEvent.doubleClick(canvas, { clientX: 50, clientY: 25 })
+    fireEvent.blur(screen.getByTestId('inline-editor'))
+
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('creates a text element on double click of empty canvas', () => {
+    const { canvas, onElementsChange } = setupWith([])
+
+    fireEvent.doubleClick(canvas, { clientX: 30, clientY: 40 })
+    fireEvent.change(screen.getByTestId('inline-editor'), { target: { value: 'Hello' } })
+    fireEvent.keyDown(screen.getByTestId('inline-editor'), { key: 'Enter' })
+
+    expect(committedElements(onElementsChange)).toHaveLength(1)
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'text',
+      text: 'Hello',
+      x: 30,
+      y: 40,
+    })
+  })
+
+  it('discards an empty new text element on Escape', () => {
+    const { canvas, onElementsChange } = setupWith([])
+
+    fireEvent.doubleClick(canvas, { clientX: 30, clientY: 40 })
+    fireEvent.change(screen.getByTestId('inline-editor'), { target: { value: 'Nope' } })
+    fireEvent.keyDown(screen.getByTestId('inline-editor'), { key: 'Escape' })
+
+    expect(screen.queryByTestId('inline-editor')).toBeNull()
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('abandons an untyped new text element on blur', () => {
+    const { canvas, onElementsChange } = setupWith([])
+
+    fireEvent.doubleClick(canvas, { clientX: 30, clientY: 40 })
+    fireEvent.blur(screen.getByTestId('inline-editor'))
 
     expect(onElementsChange).not.toHaveBeenCalled()
   })

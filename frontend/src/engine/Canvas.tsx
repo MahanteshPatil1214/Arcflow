@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
+import { LINE_HEIGHT_FACTOR } from '../shapes/label'
+import { createText, measureText } from '../shapes/text'
 import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
-import type { Element, Scene } from './types'
+import { elementAtPoint } from './registry'
+import type { Element, ElementType, Scene, Style } from './types'
 import { commitDraft, createDraft, updateDraft, type DrawingTool } from '../tools/drawing'
 
 // Built-in shapes register themselves with the engine's shape registry.
@@ -38,6 +41,19 @@ interface CanvasProps {
   onElementsChange?: (elements: Element[]) => void
 }
 
+/** An open inline text edit (double-click to edit — Phase 1.6). */
+interface EditingState {
+  /** Id of the element being edited (the id a new text element will get). */
+  id: string
+  value: string
+  /** World-space box the editor overlays. */
+  box: { x: number; y: number; w: number; h: number }
+  /** False when the element only exists once the edit is committed. */
+  existing: boolean
+  elementType: ElementType
+  style: Style
+}
+
 /**
  * The infinite canvas viewport: dot grid background with camera controls.
  *
@@ -48,6 +64,10 @@ interface CanvasProps {
  *
  * Drawing (temporary bindings until the Phase 1.7 toolbar):
  * - L / A / F: line, arrow, freehand tool — drag to draw, Escape to stop
+ *
+ * Text:
+ * - Double-click a shape to edit its label, or empty canvas to add text;
+ *   Enter (or clicking away) commits, Escape discards.
  */
 export default function Canvas({ scene = demoScene, onElementsChange }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -62,6 +82,54 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   const [tool, setTool] = useState<DrawingTool>('select')
   const [elements, setElements] = useState<Element[]>(scene.elements)
   const [draft, setDraftState] = useState<Element | null>(null)
+  const [editing, setEditing] = useState<EditingState | null>(null)
+  // The ref is the commit-time source of truth: blur can fire during
+  // unmount after Escape, when the state closure is already stale.
+  const editingRef = useRef<EditingState | null>(null)
+
+  const closeEditing = () => {
+    editingRef.current = null
+    setEditing(null)
+  }
+
+  const applyElements = (next: Element[]) => {
+    elementsRef.current = next
+    setElements(next)
+    onElementsChange?.(next)
+  }
+
+  /**
+   * Finish an inline edit: write the text into the element (or create the
+   * new text element). Empty new text is discarded; empty existing text
+   * clears the element's label/content.
+   */
+  const commitEditing = () => {
+    const current = editingRef.current
+    if (!current) return
+    closeEditing()
+
+    if (!current.existing) {
+      if (!current.value) return
+      applyElements([
+        ...elementsRef.current,
+        createText({ x: current.box.x, y: current.box.y }, current.value),
+      ])
+      return
+    }
+
+    const existing = elementsRef.current.find((el) => el.id === current.id)
+    if (!existing || (existing.text ?? '') === current.value) return
+
+    const updated: Element =
+      existing.type === 'text'
+        ? {
+            ...existing,
+            text: current.value,
+            ...measureText(current.value, existing.style.fontSize),
+          }
+        : { ...existing, text: current.value }
+    applyElements(elementsRef.current.map((el) => (el.id === current.id ? updated : el)))
+  }
 
   // Track the container size so the canvas (and grid) follows the viewport.
   useEffect(() => {
@@ -124,12 +192,43 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       onElementsChange?.(next)
     }
 
-    const worldPointFromEvent = (event: PointerEvent | WheelEvent) => {
+    const worldPointFromEvent = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
       return screenToWorld(
         { x: event.clientX - rect.left, y: event.clientY - rect.top },
         camera,
       )
+    }
+
+    // Double-click a shape to edit its label, or empty canvas to start a text element.
+    const onDoubleClick = (event: MouseEvent) => {
+      if (toolRef.current !== 'select') return
+      const world = worldPointFromEvent(event)
+      const hit = elementAtPoint({ elements: elementsRef.current }, world)
+
+      let next: EditingState
+      if (hit) {
+        next = {
+          id: hit.id,
+          value: hit.text ?? '',
+          box: { x: hit.x, y: hit.y, w: hit.w, h: hit.h },
+          existing: true,
+          elementType: hit.type,
+          style: hit.style,
+        }
+      } else {
+        const created = createText(world)
+        next = {
+          id: created.id,
+          value: '',
+          box: { x: created.x, y: created.y, w: created.w, h: created.h },
+          existing: false,
+          elementType: 'text',
+          style: created.style,
+        }
+      }
+      editingRef.current = next
+      setEditing(next)
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -237,6 +336,7 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onWindowBlur)
     canvas.addEventListener('wheel', onWheel, { passive: false })
+    canvas.addEventListener('dblclick', onDoubleClick)
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
@@ -247,6 +347,7 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onWindowBlur)
       canvas.removeEventListener('wheel', onWheel)
+      canvas.removeEventListener('dblclick', onDoubleClick)
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
@@ -259,6 +360,62 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   return (
     <div className="canvas-container">
       <canvas ref={canvasRef} data-testid="canvas" />
+      {editing && (
+        <textarea
+          data-testid="inline-editor"
+          autoFocus
+          aria-label="Edit text"
+          value={editing.value}
+          onChange={(event) => {
+            const value = event.target.value
+            const current = editingRef.current
+            if (!current) return
+            const next: EditingState =
+              current.elementType === 'text'
+                ? {
+                    ...current,
+                    value,
+                    box: { ...current.box, ...measureText(value, current.style.fontSize) },
+                  }
+                : { ...current, value }
+            editingRef.current = next
+            setEditing(next)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              commitEditing()
+            } else if (event.key === 'Escape') {
+              event.preventDefault()
+              closeEditing()
+            }
+          }}
+          onBlur={commitEditing}
+          style={{
+            position: 'absolute',
+            left: editing.box.x * camera.zoom + camera.x,
+            top: editing.box.y * camera.zoom + camera.y,
+            width: Math.max(editing.box.w * camera.zoom, 30),
+            height: Math.max(
+              editing.box.h * camera.zoom,
+              editing.style.fontSize * camera.zoom * LINE_HEIGHT_FACTOR,
+            ),
+            fontSize: editing.style.fontSize * camera.zoom,
+            fontFamily: editing.style.fontFamily,
+            lineHeight: LINE_HEIGHT_FACTOR,
+            textAlign: editing.style.textAlign,
+            color: editing.style.stroke,
+            background: '#ffffff',
+            border: '1px solid #3b82f6',
+            outline: 'none',
+            resize: 'none',
+            padding: 0,
+            margin: 0,
+            overflow: 'hidden',
+            boxSizing: 'border-box',
+          }}
+        />
+      )}
     </div>
   )
 }

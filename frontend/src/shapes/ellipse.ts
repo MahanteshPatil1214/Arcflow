@@ -1,5 +1,6 @@
 import type { ShapeHandlers } from '../engine/registry'
 import type { EllipseElement } from '../engine/types'
+import { drawShapeLabel } from './label'
 import { applyFill, applyStroke } from './style'
 
 export const ellipse: ShapeHandlers<EllipseElement> = {
@@ -15,6 +16,7 @@ export const ellipse: ShapeHandlers<EllipseElement> = {
     if (applyFill(ctx, style)) ctx.fill()
     applyStroke(ctx, style)
     ctx.stroke()
+    drawShapeLabel(ctx, element)
   },
 
   hitTest(element, point) {

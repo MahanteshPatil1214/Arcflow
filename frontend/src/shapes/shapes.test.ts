@@ -15,6 +15,7 @@ import { ellipse } from './ellipse'
 import { freehand } from './freehand'
 import { line } from './line'
 import { rectangle } from './rectangle'
+import { createText, measureText, text } from './text'
 
 function style(overrides: Partial<Style> = {}): Style {
   return { ...createDefaultStyle(), ...overrides }
@@ -36,6 +37,10 @@ function mockCtx() {
     lineWidth: 1,
     lineJoin: '',
     lineCap: '',
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    fillText: vi.fn(),
   } as unknown as CanvasRenderingContext2D & Record<string, ReturnType<typeof vi.fn>>
 }
 
@@ -245,5 +250,100 @@ describe('freehand', () => {
     }
     expect(() => freehand.draw(ctx, dot)).not.toThrow()
     expect(ctx.stroke).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('in-shape labels', () => {
+  const rect: RectangleElement = {
+    id: 'r2',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: style(),
+  }
+
+  it('draws a centred label on a rectangle', () => {
+    const ctx = mockCtx()
+    rectangle.draw(ctx, { ...rect, text: 'Box' })
+
+    expect(ctx.fillText).toHaveBeenCalledTimes(1)
+    expect(ctx.fillText).toHaveBeenCalledWith('Box', 50, expect.closeTo(25, 5))
+  })
+
+  it('draws labels on ellipse and diamond too', () => {
+    const ellipseCtx = mockCtx()
+    ellipse.draw(ellipseCtx, { ...rect, id: 'e2', type: 'ellipse', text: 'E' })
+    expect(ellipseCtx.fillText).toHaveBeenCalledWith('E', 50, expect.any(Number))
+
+    const diamondCtx = mockCtx()
+    diamond.draw(diamondCtx, { ...rect, id: 'd2', type: 'diamond', text: 'D' })
+    expect(diamondCtx.fillText).toHaveBeenCalledWith('D', 50, expect.any(Number))
+  })
+
+  it('draws nothing when the label is empty', () => {
+    const ctx = mockCtx()
+    rectangle.draw(ctx, rect)
+    expect(ctx.fillText).not.toHaveBeenCalled()
+  })
+
+  it('honours text alignment', () => {
+    const ctx = mockCtx()
+    rectangle.draw(ctx, {
+      ...rect,
+      text: 'L',
+      style: style({ textAlign: 'left' }),
+    })
+    expect(ctx.fillText).toHaveBeenCalledWith('L', 0, expect.any(Number))
+  })
+})
+
+describe('text', () => {
+  it('measures a bounding box for the content', () => {
+    const box = measureText('Hello', 16)
+    expect(box.w).toBe(44) // 5 chars * 16px * 0.55
+    expect(box.h).toBeCloseTo(22.4, 5) // one line
+
+    expect(measureText('a\nb\nc', 16).h).toBeCloseTo(67.2, 5) // three lines
+    expect(measureText('', 16).h).toBeCloseTo(22.4, 5) // empty still has a line
+  })
+
+  it('creates a text element at the given point', () => {
+    const element = createText({ x: 10, y: 20 }, 'Hi')
+    expect(element).toMatchObject({
+      type: 'text',
+      x: 10,
+      y: 20,
+      text: 'Hi',
+      rotation: 0,
+    })
+    expect(element.id).toBeTruthy()
+    expect(element.w).toBeCloseTo(17.6, 5) // 2 chars * 16 * 0.55
+  })
+
+  it('draws top-aligned content', () => {
+    const ctx = mockCtx()
+    text.draw(ctx, createText({ x: 10, y: 20 }, 'Hi'))
+
+    expect(ctx.fillText).toHaveBeenCalledWith(
+      'Hi',
+      expect.closeTo(18.8, 5), // centre-aligned: x + w / 2
+      expect.closeTo(31.2, 5), // top mode: first line centre
+    )
+    expect(ctx.font).toBe('16px system-ui, sans-serif')
+  })
+
+  it('hit tests its bounding box', () => {
+    const element = createText({ x: 0, y: 0 }, 'Hello')
+    expect(text.hitTest(element, { x: 5, y: 5 })).toBe(true)
+    expect(text.hitTest(element, { x: -5, y: 5 })).toBe(false)
+  })
+
+  it('draws empty content as nothing', () => {
+    const ctx = mockCtx()
+    text.draw(ctx, createText({ x: 0, y: 0 }, ''))
+    expect(ctx.fillText).not.toHaveBeenCalled()
   })
 })
