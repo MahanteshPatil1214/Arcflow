@@ -64,6 +64,22 @@ The implementation plan lives in [`docs/PLAN.md`](docs/PLAN.md). Work happens on
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
+## Canvas tools (Phase 1)
+
+The frontend canvas supports infinite pan/zoom, drawing and inline text editing:
+
+| Action | Input |
+|---|---|
+| Pan | Wheel / trackpad scroll, **Space** + drag, middle-button drag, or the Pan tool (**H**) |
+| Zoom | **Ctrl/Cmd** + wheel (zooms at the cursor) |
+| Select tool | **V** |
+| Rectangle / Ellipse / Diamond | **R** / **O** / **D** — drag to draw |
+| Line / Arrow / Freehand | **L** / **A** / **F** — drag to draw |
+| Text | **T** — click to add, double-click any element to edit its label |
+| Back to select | **Escape** |
+
+Tools can also be switched with the floating toolbar; the active tool is highlighted.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
