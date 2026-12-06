@@ -17,11 +17,42 @@ import { demoScene } from './demoScene'
 import { render } from './renderer'
 import { elementAtPoint } from './registry'
 import type { Element, ElementType, Point, Scene, Style } from './types'
+import {
+  idsInBox,
+  moveElements,
+  normalizeBox,
+  selectionAfterElementClick,
+  selectionAfterEmptyClick,
+  unionSelection,
+} from '../tools/selection'
+import type { Box } from '../tools/selection'
 
 // Built-in shapes register themselves with the engine's shape registry.
 registerShapes()
 
 const WHEEL_ZOOM_SPEED = 0.002
+/** Drag distance (world units) before a pointer-down on an element becomes a move. */
+const MOVE_THRESHOLD = 2
+/** Marquee boxes smaller than this count as a plain click. */
+const MIN_MARQUEE = 1
+
+/** In-progress element move: snapshot + ids, resolved on pointer up. */
+interface MoveState {
+  origin: Point
+  snapshot: Element[]
+  ids: string[]
+  moved: boolean
+  /** Element pressed — a click (no move) collapses the selection to it. */
+  hitId: string
+  /** Collapse on a click only for plain presses (not Shift). */
+  collapse: boolean
+}
+
+/** In-progress marquee drag. */
+interface MarqueeState {
+  origin: Point
+  additive: boolean
+}
 
 function isTypingTarget(): boolean {
   const el = document.activeElement
@@ -37,6 +68,8 @@ interface CanvasProps {
   scene?: Scene
   /** Called whenever a drawn element has been committed. */
   onElementsChange?: (elements: Element[]) => void
+  /** Called whenever the selection changes (also on clear). */
+  onSelectionChange?: (ids: string[]) => void
 }
 
 /** An open inline text edit (double-click to edit — Phase 1.6). */
@@ -66,8 +99,17 @@ interface EditingState {
  * - L line · A arrow · F freehand · T text · Escape resets to select
  * - Shape tools: drag to draw
  * - Text tool: click to add text; double-click any element to edit it
+ *
+ * Selection (select tool):
+ * - Click to select, Shift+click to add/remove, empty click clears
+ * - Drag on empty canvas for box select (Shift keeps the old selection)
+ * - Drag a selected element to move the whole selection
  */
-export default function Canvas({ scene = demoScene, onElementsChange }: CanvasProps) {
+export default function Canvas({
+  scene = demoScene,
+  onElementsChange,
+  onSelectionChange,
+}: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawingRef = useRef(false)
   const draftRef = useRef<Element | null>(null)
@@ -75,6 +117,8 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   const panningRef = useRef(false)
   const panLastRef = useRef({ x: 0, y: 0 })
   const elementsRef = useRef<Element[]>(scene.elements)
+  const moveRef = useRef<MoveState | null>(null)
+  const marqueeRef = useRef<MarqueeState | null>(null)
   // The ref is the commit-time source of truth: blur can fire during
   // unmount after Escape, when the state closure is already stale.
   const editingRef = useRef<EditingState | null>(null)
@@ -85,6 +129,8 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   const [elements, setElements] = useState<Element[]>(scene.elements)
   const [draft, setDraftState] = useState<Element | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [marquee, setMarquee] = useState<Box | null>(null)
 
   const closeEditing = () => {
     editingRef.current = null
@@ -160,7 +206,8 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     return () => observer.disconnect()
   }, [])
 
-  // Redraw whenever the camera, viewport size, elements or draft change.
+  // Redraw whenever the camera, viewport size, elements, draft or
+  // selection overlay change.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || size.width === 0 || size.height === 0) return
@@ -174,8 +221,11 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     canvas.style.height = `${size.height}px`
 
     const view: Scene = draft ? { elements: [...elements, draft] } : { elements }
-    render(ctx, view, camera, size.width, size.height, dpr)
-  }, [camera, size, elements, draft])
+    render(ctx, view, camera, size.width, size.height, dpr, {
+      selected: selectedIds,
+      marquee,
+    })
+  }, [camera, size, elements, draft, selectedIds, marquee])
 
   // Cursor for the active tool (pan drags override it with 'grabbing').
   useEffect(() => {
@@ -201,6 +251,23 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       onElementsChange?.(next)
     }
 
+    const applyElements = (next: Element[]) => {
+      elementsRef.current = next
+      setElements(next)
+      onElementsChange?.(next)
+    }
+
+    const applySelection = (ids: string[]) => {
+      if (
+        selectedIds.length === ids.length &&
+        selectedIds.every((id, index) => id === ids[index])
+      ) {
+        return
+      }
+      setSelectedIds(ids)
+      onSelectionChange?.(ids)
+    }
+
     const worldPointFromEvent = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
       return screenToWorld(
@@ -218,6 +285,7 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         openTextEditor(world)
         return
       }
+      applySelection([hit.id])
       const next: EditingState = {
         id: hit.id,
         value: hit.text ?? '',
@@ -239,6 +307,7 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         return
       }
       if (event.code === 'Escape') {
+        applySelection([])
         dispatchTool({ type: 'escape' })
         return
       }
@@ -288,6 +357,41 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         openTextEditor(world)
         return
       }
+
+      if (mode === 'select') {
+        const additive = event.shiftKey
+        const hit = elementAtPoint({ elements: elementsRef.current }, world)
+        if (hit) {
+          let nextSelection: string[]
+          if (additive) {
+            nextSelection = selectionAfterElementClick(selectedIds, hit.id, true)
+            applySelection(nextSelection)
+            if (!nextSelection.includes(hit.id)) return // toggled off: no move
+          } else if (selectedIds.includes(hit.id)) {
+            // Keep the multi-selection so the press can drag all of it;
+            // a click without movement collapses to the pressed element.
+            nextSelection = selectedIds
+          } else {
+            nextSelection = [hit.id]
+            applySelection(nextSelection)
+          }
+          moveRef.current = {
+            origin: world,
+            snapshot: elementsRef.current,
+            ids: nextSelection,
+            moved: false,
+            hitId: hit.id,
+            collapse: !additive,
+          }
+          canvas.setPointerCapture(event.pointerId)
+          return
+        }
+        applySelection(selectionAfterEmptyClick(selectedIds, additive))
+        marqueeRef.current = { origin: world, additive }
+        canvas.setPointerCapture(event.pointerId)
+        return
+      }
+
       if (mode !== 'draw') return
 
       const tool = toolState.active
@@ -309,10 +413,28 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         setCamera((current) => panBy(current, dx, dy))
         return
       }
+
+      const world = worldPointFromEvent(event)
+
+      const move = moveRef.current
+      if (move) {
+        const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
+        if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
+        if (move.moved) {
+          const next = moveElements(move.snapshot, move.ids, delta)
+          elementsRef.current = next
+          setElements(next)
+        }
+        return
+      }
+
+      if (marqueeRef.current) {
+        setMarquee(normalizeBox(marqueeRef.current.origin, world))
+        return
+      }
+
       if (!drawingRef.current) return
-      setDraft(
-        updateDraft(draftRef.current, worldPointFromEvent(event), draftOriginRef.current),
-      )
+      setDraft(updateDraft(draftRef.current, world, draftOriginRef.current))
     }
 
     const onPointerUp = (event: PointerEvent) => {
@@ -322,6 +444,42 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
           canvas.releasePointerCapture(event.pointerId)
         }
         canvas.style.cursor = cursorFor(toolState)
+        return
+      }
+
+      const world = worldPointFromEvent(event)
+
+      const move = moveRef.current
+      if (move) {
+        moveRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        if (move.moved) {
+          const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
+          applyElements(moveElements(move.snapshot, move.ids, delta))
+        } else if (move.collapse) {
+          applySelection([move.hitId])
+        }
+        return
+      }
+
+      const marqueeDrag = marqueeRef.current
+      if (marqueeDrag) {
+        marqueeRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        setMarquee(null)
+        const box = normalizeBox(marqueeDrag.origin, world)
+        const picked =
+          box.w >= MIN_MARQUEE || box.h >= MIN_MARQUEE
+            ? idsInBox(elementsRef.current, box)
+            : []
+        applySelection(
+          marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked,
+        )
+        return
       }
 
       if (!drawingRef.current) return
@@ -353,9 +511,10 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerUp)
     }
-    // `camera`/`toolState` are dependencies so world-point conversion and
-    // input modes never go stale; element/draft state is reached via refs.
-  }, [camera, toolState, onElementsChange, openTextEditor])
+    // `camera`/`toolState`/`selectedIds` are dependencies so world-point
+    // conversion, input modes and selection rules never go stale;
+    // element/draft state is reached via refs.
+  }, [camera, toolState, selectedIds, onElementsChange, onSelectionChange, openTextEditor])
 
   return (
     <div className="canvas-container">

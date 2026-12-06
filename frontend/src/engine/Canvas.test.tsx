@@ -330,3 +330,196 @@ describe('Canvas tool switching', () => {
     })
   })
 })
+
+describe('Canvas selection and move', () => {
+  beforeEach(stubCanvas)
+
+  const rectA: RectangleElement = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+  const rectB: RectangleElement = {
+    id: 'b',
+    type: 'rectangle',
+    x: 200,
+    y: 0,
+    w: 80,
+    h: 40,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+  const rectFar: RectangleElement = {
+    id: 'far',
+    type: 'rectangle',
+    x: 600,
+    y: 400,
+    w: 50,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    render(
+      <Canvas
+        scene={{ elements: [rectA, rectB, rectFar] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={onSelectionChange}
+      />,
+    )
+    return {
+      canvas: screen.getByTestId('canvas'),
+      onElementsChange,
+      onSelectionChange,
+    }
+  }
+
+  function selection(onSelectionChange: ReturnType<typeof vi.fn>): string[] | null {
+    return onSelectionChange.mock.calls.at(-1)?.[0] ?? null
+  }
+
+  function click(
+    canvas: HTMLElement,
+    x: number,
+    y: number,
+    options: Record<string, unknown> = {},
+  ) {
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: x,
+      clientY: y,
+      ...options,
+    })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+  }
+
+  function drag(
+    canvas: HTMLElement,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    options: Record<string, unknown> = {},
+  ) {
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: fromX,
+      clientY: fromY,
+      ...options,
+    })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  it('click selects an element without touching elements', () => {
+    const { canvas, onSelectionChange, onElementsChange } = setup()
+
+    click(canvas, 50, 25) // inside rect A
+
+    expect(selection(onSelectionChange)).toEqual(['a'])
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('clicking empty canvas clears the selection', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    click(canvas, 500, 300)
+
+    expect(selection(onSelectionChange)).toEqual([])
+  })
+
+  it('shift-click adds and removes elements', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    click(canvas, 220, 20, { shiftKey: true })
+    expect(selection(onSelectionChange)).toEqual(['a', 'b'])
+
+    click(canvas, 50, 25, { shiftKey: true })
+    expect(selection(onSelectionChange)).toEqual(['b'])
+  })
+
+  it('box-selects everything inside the marquee', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    drag(canvas, 500, 300, 10, -10)
+
+    expect(selection(onSelectionChange)).toEqual(['a', 'b'])
+  })
+
+  it('shift box-select unions with the previous selection', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    click(canvas, 620, 420) // far
+    drag(canvas, 500, 300, 10, -10, { shiftKey: true })
+
+    expect(selection(onSelectionChange)).toEqual(['far', 'a', 'b'])
+  })
+
+  it('moves the whole selection when dragging a selected element', () => {
+    const { canvas, onSelectionChange, onElementsChange } = setup()
+
+    click(canvas, 50, 25) // select A
+    click(canvas, 220, 20, { shiftKey: true }) // add B
+    drag(canvas, 50, 25, 150, 75) // drag A by (100, 50)
+
+    const elements: Element[] = onElementsChange.mock.calls.at(-1)?.[0] ?? []
+    expect(onElementsChange).toHaveBeenCalledTimes(1)
+    expect(elements.find((el) => el.id === 'a')).toMatchObject({ x: 100, y: 50 })
+    expect(elements.find((el) => el.id === 'b')).toMatchObject({ x: 300, y: 50 })
+    expect(elements.find((el) => el.id === 'far')).toMatchObject({ x: 600, y: 400 })
+    expect(selection(onSelectionChange)).toEqual(['a', 'b'])
+  })
+
+  it('selects and moves only the pressed element when it was not selected', () => {
+    const { canvas, onSelectionChange, onElementsChange } = setup()
+
+    drag(canvas, 220, 20, 260, 60) // press B, drag by (40, 40)
+
+    const elements: Element[] = onElementsChange.mock.calls.at(-1)?.[0] ?? []
+    expect(selection(onSelectionChange)).toEqual(['b'])
+    expect(elements.find((el) => el.id === 'b')).toMatchObject({ x: 240, y: 40 })
+    expect(elements.find((el) => el.id === 'a')).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('a click without movement collapses a multi-selection', () => {
+    const { canvas, onSelectionChange, onElementsChange } = setup()
+
+    click(canvas, 50, 25)
+    click(canvas, 220, 20, { shiftKey: true })
+    click(canvas, 50, 25) // press A inside the multi-selection
+
+    expect(selection(onSelectionChange)).toEqual(['a'])
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('a shift-click that adds does not collapse the selection', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    click(canvas, 620, 420, { shiftKey: true })
+    click(canvas, 220, 20, { shiftKey: true }) // add B via press
+
+    expect(selection(onSelectionChange)).toEqual(['a', 'far', 'b'])
+  })
+
+  it('Escape clears the selection', () => {
+    const { canvas, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    fireEvent.keyDown(window, { code: 'Escape' })
+
+    expect(selection(onSelectionChange)).toEqual([])
+  })
+})
