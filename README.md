@@ -80,6 +80,18 @@ The frontend canvas supports infinite pan/zoom, drawing and inline text editing:
 
 Tools can also be switched with the floating toolbar; the active tool is highlighted.
 
+## Editing (Phase 2)
+
+| Action | Input |
+|---|---|
+| Select | Click an element (Select tool, **V**) |
+| Add / remove from selection | **Shift** + click |
+| Box select | Drag on empty canvas (**Shift** keeps the old selection) |
+| Move | Drag a selected element (moves the whole selection) |
+| Resize | Drag a corner/edge handle (single selection) |
+| Rotate | Drag the round handle above (single selection) |
+| Style panel | Top-right panel edits stroke, fill, width, font and opacity for the selection |
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

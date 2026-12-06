@@ -3,6 +3,8 @@ import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
 import Toolbar from '../tools/Toolbar'
+import StylePanel from '../tools/StylePanel'
+import { applyStylePatch } from '../tools/style'
 import { commitDraft, createDraft, updateDraft } from '../tools/drawing'
 import {
   cursorFor,
@@ -616,6 +618,19 @@ export default function Canvas({
     // element/draft state is reached via refs.
   }, [camera, toolState, selectedIds, onElementsChange, onSelectionChange, openTextEditor])
 
+  /** Apply a style patch to the current selection (style panel). */
+  const patchStyle = (patch: Partial<Style>) => {
+    const next = applyStylePatch(elementsRef.current, selectedIds, patch)
+    if (next === elementsRef.current) return
+    elementsRef.current = next
+    setElements(next)
+    onElementsChange?.(next)
+  }
+
+  const selectedElements = selectedIds.length
+    ? elements.filter((element) => selectedIds.includes(element.id))
+    : []
+
   return (
     <div className="canvas-container">
       <canvas ref={canvasRef} data-testid="canvas" />
@@ -623,6 +638,7 @@ export default function Canvas({
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}
       />
+      <StylePanel elements={selectedElements} onPatch={patchStyle} />
       {editing && (
         <textarea
           data-testid="inline-editor"

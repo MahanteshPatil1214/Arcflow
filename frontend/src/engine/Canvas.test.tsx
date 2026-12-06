@@ -674,3 +674,113 @@ describe('Canvas resize and rotate handles', () => {
     })
   })
 })
+
+describe('Canvas style panel', () => {
+  beforeEach(stubCanvas)
+
+  const rectA: RectangleElement = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+  const rectB: RectangleElement = { ...rectA, id: 'b', x: 200 }
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    render(
+      <Canvas
+        scene={{ elements: [rectA, rectB] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={onSelectionChange}
+      />,
+    )
+    return {
+      canvas: screen.getByTestId('canvas'),
+      onElementsChange,
+      onSelectionChange,
+    }
+  }
+
+  function click(canvas: HTMLElement, x: number, y: number, shiftKey = false) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y, shiftKey })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+  }
+
+  function drag(canvas: HTMLElement, fromX: number, fromY: number, toX: number, toY: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: fromX, clientY: fromY })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  it('shows the panel only while something is selected', () => {
+    const { canvas } = setup()
+
+    expect(screen.queryByRole('group', { name: 'Style' })).toBeNull()
+
+    click(canvas, 50, 25)
+    expect(screen.getByRole('group', { name: 'Style' })).toBeTruthy()
+
+    click(canvas, 500, 300) // empty ? clears
+    expect(screen.queryByRole('group', { name: 'Style' })).toBeNull()
+  })
+
+  it('applies style changes to every selected element', () => {
+    const { canvas, onElementsChange } = setup()
+
+    drag(canvas, 500, 300, -10, -10) // box-select both
+    fireEvent.change(screen.getByLabelText('Stroke width'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Stroke'), { target: { value: '#ff0000' } })
+
+    const elements: Element[] = onElementsChange.mock.calls.at(-1)?.[0] ?? []
+    expect(onElementsChange).toHaveBeenCalledTimes(2)
+    expect(elements.find((el) => el.id === 'a')?.style).toMatchObject({
+      strokeWidth: 7,
+      stroke: '#ff0000',
+    })
+    expect(elements.find((el) => el.id === 'b')?.style).toMatchObject({
+      strokeWidth: 7,
+      stroke: '#ff0000',
+    })
+  })
+
+  it('shows font controls when the selection has a text element', () => {
+    const text: Element = {
+      id: 't',
+      type: 'text',
+      x: 400,
+      y: 400,
+      w: 40,
+      h: 20,
+      rotation: 0,
+      style: createDefaultStyle(),
+      text: 'Hi',
+    }
+    const onElementsChange = vi.fn()
+    render(
+      <Canvas
+        scene={{ elements: [rectA, text] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={vi.fn()}
+      />,
+    )
+    const canvas = screen.getByTestId('canvas')
+
+    expect(screen.queryByLabelText('Font size')).toBeNull()
+
+    click(canvas, 410, 410) // select the text
+    fireEvent.change(screen.getByLabelText('Font size'), { target: { value: '32' } })
+
+    const elements: Element[] = onElementsChange.mock.calls.at(-1)?.[0] ?? []
+    expect(elements.find((el) => el.id === 't')?.style.fontSize).toBe(32)
+    // Non-selected element untouched
+    expect(elements.find((el) => el.id === 'a')?.style.fontSize).toBe(
+      createDefaultStyle().fontSize,
+    )
+  })
+})
