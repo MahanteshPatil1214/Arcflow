@@ -15,7 +15,7 @@ import {
 import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
-import { elementAtPoint } from './registry'
+import { elementAtPoint, toLocalCoordinates } from './registry'
 import type { Element, ElementType, Point, Scene, Style } from './types'
 import {
   idsInBox,
@@ -26,6 +26,13 @@ import {
   unionSelection,
 } from '../tools/selection'
 import type { Box } from '../tools/selection'
+import {
+  angleAt,
+  handleAt,
+  resizeElement,
+  rotateElement,
+  type ResizeHandleId,
+} from '../tools/transform'
 
 // Built-in shapes register themselves with the engine's shape registry.
 registerShapes()
@@ -52,6 +59,18 @@ interface MoveState {
 interface MarqueeState {
   origin: Point
   additive: boolean
+}
+
+/** In-progress resize/rotate drag of the single-selected element. */
+interface TransformState {
+  kind: 'resize' | 'rotate'
+  /** Element as it was when the handle was grabbed (anchor for the math). */
+  snapshot: Element
+  /** Resize handle, for `kind: 'resize'`. */
+  handle?: ResizeHandleId
+  /** Rotation centre (world) and drag start angle, for `kind: 'rotate'`. */
+  center: Point
+  startAngle: number
 }
 
 function isTypingTarget(): boolean {
@@ -104,6 +123,8 @@ interface EditingState {
  * - Click to select, Shift+click to add/remove, empty click clears
  * - Drag on empty canvas for box select (Shift keeps the old selection)
  * - Drag a selected element to move the whole selection
+ * - A single selection shows resize handles (corners/edges) and a rotate
+ *   handle above — drag them to transform the shape
  */
 export default function Canvas({
   scene = demoScene,
@@ -119,6 +140,7 @@ export default function Canvas({
   const elementsRef = useRef<Element[]>(scene.elements)
   const moveRef = useRef<MoveState | null>(null)
   const marqueeRef = useRef<MarqueeState | null>(null)
+  const transformRef = useRef<TransformState | null>(null)
   // The ref is the commit-time source of truth: blur can fire during
   // unmount after Escape, when the state closure is already stale.
   const editingRef = useRef<EditingState | null>(null)
@@ -221,9 +243,22 @@ export default function Canvas({
     canvas.style.height = `${size.height}px`
 
     const view: Scene = draft ? { elements: [...elements, draft] } : { elements }
+    const single =
+      selectedIds.length === 1
+        ? elements.find((element) => element.id === selectedIds[0])
+        : undefined
     render(ctx, view, camera, size.width, size.height, dpr, {
       selected: selectedIds,
       marquee,
+      handles: single
+        ? {
+            x: single.x,
+            y: single.y,
+            w: single.w,
+            h: single.h,
+            rotation: single.rotation,
+          }
+        : null,
     })
   }, [camera, size, elements, draft, selectedIds, marquee])
 
@@ -266,6 +301,15 @@ export default function Canvas({
       }
       setSelectedIds(ids)
       onSelectionChange?.(ids)
+    }
+
+    /** Current geometry of a resize/rotate drag at the world point. */
+    const computeTransformed = (state: TransformState, world: Point): Element => {
+      if (state.kind === 'resize' && state.handle) {
+        const local = toLocalCoordinates(state.snapshot, world)
+        return resizeElement(state.snapshot, state.handle, local)
+      }
+      return rotateElement(state.snapshot, state.center, world, state.startAngle)
     }
 
     const worldPointFromEvent = (event: MouseEvent) => {
@@ -360,6 +404,36 @@ export default function Canvas({
 
       if (mode === 'select') {
         const additive = event.shiftKey
+
+        // Resize/rotate handles belong to the single-selected element.
+        if (selectedIds.length === 1) {
+          const element = elementsRef.current.find((el) => el.id === selectedIds[0])
+          if (element) {
+            const box = { x: element.x, y: element.y, w: element.w, h: element.h }
+            const grabbed = handleAt(box, toLocalCoordinates(element, world), camera.zoom)
+            if (grabbed) {
+              const center = { x: element.x + element.w / 2, y: element.y + element.h / 2 }
+              transformRef.current =
+                grabbed === 'rotate'
+                  ? {
+                      kind: 'rotate',
+                      snapshot: element,
+                      center,
+                      startAngle: angleAt(center, world),
+                    }
+                  : {
+                      kind: 'resize',
+                      snapshot: element,
+                      handle: grabbed,
+                      center,
+                      startAngle: 0,
+                    }
+              canvas.setPointerCapture(event.pointerId)
+              return
+            }
+          }
+        }
+
         const hit = elementAtPoint({ elements: elementsRef.current }, world)
         if (hit) {
           let nextSelection: string[]
@@ -416,6 +490,17 @@ export default function Canvas({
 
       const world = worldPointFromEvent(event)
 
+      const transform = transformRef.current
+      if (transform) {
+        const next = computeTransformed(transform, world)
+        const updated = elementsRef.current.map((element) =>
+          element.id === transform.snapshot.id ? next : element,
+        )
+        elementsRef.current = updated
+        setElements(updated)
+        return
+      }
+
       const move = moveRef.current
       if (move) {
         const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
@@ -448,6 +533,21 @@ export default function Canvas({
       }
 
       const world = worldPointFromEvent(event)
+
+      const transform = transformRef.current
+      if (transform) {
+        transformRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        const next = computeTransformed(transform, world)
+        applyElements(
+          elementsRef.current.map((element) =>
+            element.id === transform.snapshot.id ? next : element,
+          ),
+        )
+        return
+      }
 
       const move = moveRef.current
       if (move) {

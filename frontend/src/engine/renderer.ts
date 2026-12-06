@@ -1,6 +1,7 @@
 import type { Camera } from './camera'
 import { drawGrid } from './grid'
 import { drawElement } from './registry'
+import { handlePoints, HANDLE_SIZE } from '../tools/transform'
 import type { Scene } from './types'
 
 /** Selection highlights drawn on top of the elements (world space). */
@@ -9,6 +10,8 @@ export interface RenderOverlay {
   selected?: readonly string[]
   /** Marquee box while box-selecting, in world coordinates. */
   marquee?: { x: number; y: number; w: number; h: number } | null
+  /** Single-selection transform handles (rotates with the element). */
+  handles?: { x: number; y: number; w: number; h: number; rotation: number } | null
 }
 
 /** Selection outline colour and width in screen pixels. */
@@ -102,6 +105,36 @@ function drawOverlay(
     ctx.strokeStyle = SELECTION_COLOR
     ctx.lineWidth = width
     ctx.strokeRect(marquee.x, marquee.y, marquee.w, marquee.h)
+    ctx.restore()
+  }
+
+  const handles = overlay.handles
+  if (handles) {
+    const size = HANDLE_SIZE / camera.zoom
+    ctx.save()
+    ctx.globalAlpha = 1
+    if (handles.rotation) {
+      const cx = handles.x + handles.w / 2
+      const cy = handles.y + handles.h / 2
+      ctx.translate(cx, cy)
+      ctx.rotate((handles.rotation * Math.PI) / 180)
+      ctx.translate(-cx, -cy)
+    }
+    ctx.strokeStyle = SELECTION_COLOR
+    ctx.lineWidth = width
+    ctx.fillStyle = '#ffffff'
+
+    for (const point of handlePoints(handles, camera.zoom)) {
+      if (point.id === 'rotate') {
+        ctx.beginPath()
+        ctx.arc(point.x, point.y, size / 2, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+      } else {
+        ctx.fillRect(point.x - size / 2, point.y - size / 2, size, size)
+        ctx.strokeRect(point.x - size / 2, point.y - size / 2, size, size)
+      }
+    }
     ctx.restore()
   }
 }

@@ -523,3 +523,154 @@ describe('Canvas selection and move', () => {
     expect(selection(onSelectionChange)).toEqual([])
   })
 })
+
+describe('Canvas resize and rotate handles', () => {
+  beforeEach(stubCanvas)
+
+  function setup(elements: Element[]) {
+    const onElementsChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    render(
+      <Canvas
+        scene={{ elements }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={onSelectionChange}
+      />,
+    )
+    return {
+      canvas: screen.getByTestId('canvas'),
+      onElementsChange,
+      onSelectionChange,
+    }
+  }
+
+  function click(canvas: HTMLElement, x: number, y: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+  }
+
+  function drag(canvas: HTMLElement, fromX: number, fromY: number, toX: number, toY: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: fromX, clientY: fromY })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  function committed(onElementsChange: ReturnType<typeof vi.fn>): Element[] {
+    return onElementsChange.mock.calls.at(-1)?.[0] ?? []
+  }
+
+  function byId(elements: Element[], id: string): Element | undefined {
+    return elements.find((element) => element.id === id)
+  }
+
+  const rect: RectangleElement = {
+    id: 'r',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+
+  it('resizes a shape by dragging its corner handle', () => {
+    const { canvas, onElementsChange } = setup([rect])
+
+    click(canvas, 50, 25) // select
+    drag(canvas, 100, 50, 150, 80) // grab the se handle
+
+    expect(onElementsChange).toHaveBeenCalledTimes(1)
+    expect(byId(committed(onElementsChange), 'r')).toMatchObject({
+      x: 0,
+      y: 0,
+      w: 150,
+      h: 80,
+    })
+  })
+
+  it('resizes from the north-west corner keeping the anchor', () => {
+    const { canvas, onElementsChange } = setup([rect])
+
+    click(canvas, 50, 25)
+    drag(canvas, 0, 0, -20, -10) // grab the nw handle
+
+    expect(byId(committed(onElementsChange), 'r')).toMatchObject({
+      x: -20,
+      y: -10,
+      w: 120,
+      h: 60,
+    })
+  })
+
+  it('scales a line endpoint when its edge handle is dragged', () => {
+    const line: Element = {
+      id: 'l',
+      type: 'line',
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 50,
+      rotation: 0,
+      style: createDefaultStyle(),
+      from: { x: 0, y: 0 },
+      to: { x: 100, y: 50 },
+    }
+    const { canvas, onElementsChange } = setup([line])
+
+    click(canvas, 50, 25) // on the segment
+    drag(canvas, 100, 25, 200, 25) // east handle to double the width
+
+    const resized = byId(committed(onElementsChange), 'l')
+    expect(resized).toMatchObject({ x: 0, y: 0, w: 200, h: 50 })
+    expect(resized?.type === 'line' && resized.from).toEqual({ x: 0, y: 0 })
+    expect(resized?.type === 'line' && resized.to).toEqual({ x: 200, y: 50 })
+  })
+
+  it('rotates a shape around its centre with the rotate handle', () => {
+    const { canvas, onElementsChange } = setup([rect])
+
+    click(canvas, 50, 25)
+    drag(canvas, 50, -26, 150, 25) // rotate handle: up → right (quarter turn)
+
+    expect(byId(committed(onElementsChange), 'r')).toMatchObject({
+      rotation: 90,
+    })
+  })
+
+  it('pressing where a handle would be moves the multi-selection instead', () => {
+    const other: RectangleElement = { ...rect, id: 'b', x: 200 }
+    const { canvas, onElementsChange } = setup([rect, other])
+
+    click(canvas, 50, 25) // select A
+    fireEvent.pointerDown(canvas, {
+      button: 0,
+      pointerId: 1,
+      clientX: 220,
+      clientY: 20,
+      shiftKey: true,
+    })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: 220, clientY: 20 })
+
+    // Two selected → no handles; pressing A's corner moves both elements.
+    drag(canvas, 100, 50, 150, 80)
+
+    const elements = committed(onElementsChange)
+    expect(byId(elements, 'r')).toMatchObject({ x: 50, y: 30, w: 100, h: 50 })
+    expect(byId(elements, 'b')).toMatchObject({ x: 250, y: 30, w: 100, h: 50 })
+  })
+
+  it('a press outside any handle on a single selection still selects/moves', () => {
+    const { canvas, onElementsChange } = setup([rect])
+
+    click(canvas, 50, 25) // select
+    drag(canvas, 50, 25, 75, 45) // move by (25, 20), far from the se handle
+
+    expect(byId(committed(onElementsChange), 'r')).toMatchObject({
+      x: 25,
+      y: 20,
+      w: 100,
+      h: 50,
+    })
+  })
+})
