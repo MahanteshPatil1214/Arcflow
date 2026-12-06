@@ -865,3 +865,108 @@ describe('Canvas bound connectors', () => {
     expect(arrow.from).toEqual({ x: 400, y: 300 })
   })
 })
+
+describe('Canvas undo and redo', () => {
+  beforeEach(stubCanvas)
+
+  const rectA: RectangleElement = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    render(
+      <Canvas scene={{ elements: [rectA] }} onElementsChange={onElementsChange} onSelectionChange={vi.fn()} />,
+    )
+    return { canvas: screen.getByTestId('canvas'), onElementsChange }
+  }
+
+  function click(canvas: HTMLElement, x: number, y: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y })
+  }
+
+  function drag(canvas: HTMLElement, fromX: number, fromY: number, toX: number, toY: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: fromX, clientY: fromY })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  function lastElements(onElementsChange: ReturnType<typeof vi.fn>): Element[] {
+    return onElementsChange.mock.calls.at(-1)?.[0] ?? []
+  }
+
+  function rectById(elements: Element[]): Element | undefined {
+    return elements.find((el) => el.id === 'a')
+  }
+
+  it('ctrl+z undoes a move and ctrl+y redoes it', () => {
+    const { canvas, onElementsChange } = setup()
+
+    drag(canvas, 10, 10, 60, 60) // move by (50, 50)
+    expect(rectById(lastElements(onElementsChange))).toMatchObject({ x: 50, y: 50 })
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(rectById(lastElements(onElementsChange))).toMatchObject({ x: 0, y: 0 })
+
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+    expect(rectById(lastElements(onElementsChange))).toMatchObject({ x: 50, y: 50 })
+
+    // Undo, then redo with Shift+Ctrl+Z.
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(rectById(lastElements(onElementsChange))).toMatchObject({ x: 0, y: 0 })
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true, shiftKey: true })
+    expect(rectById(lastElements(onElementsChange))).toMatchObject({ x: 50, y: 50 })
+  })
+
+  it('undo removes a freshly drawn element and redo restores it', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
+    drag(canvas, 200, 200, 300, 280)
+    expect(lastElements(onElementsChange)).toHaveLength(2)
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(lastElements(onElementsChange)).toHaveLength(1)
+
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+    expect(lastElements(onElementsChange)).toHaveLength(2)
+  })
+
+  it('coalesced style edits undo in a single step', () => {
+    const { canvas, onElementsChange } = setup()
+
+    click(canvas, 50, 25) // select the rectangle
+    fireEvent.change(screen.getByLabelText('Stroke width'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Stroke width'), { target: { value: '8' } })
+    expect(lastElements(onElementsChange)[0].style.strokeWidth).toBe(8)
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(lastElements(onElementsChange)[0].style.strokeWidth).toBe(
+      createDefaultStyle().strokeWidth,
+    )
+  })
+
+  it('a new action clears the redo stack', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
+    drag(canvas, 200, 200, 300, 280)
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    expect(lastElements(onElementsChange)).toHaveLength(1)
+
+    // Fresh action: draw another rectangle instead of redoing.
+    drag(canvas, 400, 400, 450, 450)
+    expect(lastElements(onElementsChange)).toHaveLength(2)
+
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true })
+    expect(lastElements(onElementsChange)).toHaveLength(2) // nothing to redo
+  })
+})

@@ -30,6 +30,14 @@ import {
 import type { Box } from '../tools/selection'
 import { bindEndpoints, isConnector, resolveBindings } from '../tools/binding'
 import {
+  initHistory,
+  pushHistory,
+  redoHistory,
+  undoHistory,
+  type HistoryState,
+  type PushOptions,
+} from '../tools/history'
+import {
   angleAt,
   handleAt,
   resizeElement,
@@ -130,6 +138,7 @@ interface EditingState {
  *   handle above — drag them to transform the shape
  * - Lines/arrows drawn over a shape bind to its edge and follow it when
  *   it moves or resizes
+ * - Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z redoes
  */
 export default function Canvas({
   scene = demoScene,
@@ -143,6 +152,7 @@ export default function Canvas({
   const panningRef = useRef(false)
   const panLastRef = useRef({ x: 0, y: 0 })
   const elementsRef = useRef<Element[]>(scene.elements)
+  const historyRef = useRef<HistoryState>(initHistory(scene.elements))
   const moveRef = useRef<MoveState | null>(null)
   const marqueeRef = useRef<MarqueeState | null>(null)
   const transformRef = useRef<TransformState | null>(null)
@@ -164,11 +174,17 @@ export default function Canvas({
     setEditing(null)
   }
 
+  /** Record a committed element change for undo/redo (stable identity). */
+  const recordHistory = useCallback((elements: Element[], options?: PushOptions) => {
+    historyRef.current = pushHistory(historyRef.current, elements, options)
+  }, [])
+
   const applyElements = (next: Element[]) => {
     const resolved = resolveBindings(next)
     elementsRef.current = resolved
     setElements(resolved)
     onElementsChange?.(resolved)
+    recordHistory(resolved)
   }
 
   /**
@@ -292,6 +308,7 @@ export default function Canvas({
       elementsRef.current = next
       setElements(next)
       onElementsChange?.(next)
+      recordHistory(next)
     }
 
     const applyElements = (next: Element[]) => {
@@ -299,6 +316,7 @@ export default function Canvas({
       elementsRef.current = resolved
       setElements(resolved)
       onElementsChange?.(resolved)
+      recordHistory(resolved)
     }
 
     const applySelection = (ids: string[]) => {
@@ -310,6 +328,27 @@ export default function Canvas({
       }
       setSelectedIds(ids)
       onSelectionChange?.(ids)
+    }
+
+    /** Switch the document to a history state (undo/redo). */
+    const applyHistoryState = (state: HistoryState) => {
+      historyRef.current = state
+      elementsRef.current = state.present
+      setElements(state.present)
+      onElementsChange?.(state.present)
+      // Selections pointing at removed elements are dropped.
+      const present = new Set(state.present.map((element) => element.id))
+      applySelection(selectedIds.filter((id) => present.has(id)))
+    }
+
+    const undo = () => {
+      const next = undoHistory(historyRef.current)
+      if (next !== historyRef.current) applyHistoryState(next)
+    }
+
+    const redo = () => {
+      const next = redoHistory(historyRef.current)
+      if (next !== historyRef.current) applyHistoryState(next)
     }
 
     /** Current geometry of a resize/rotate drag at the world point. */
@@ -353,6 +392,22 @@ export default function Canvas({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget()) return
+
+      // Undo/redo: Ctrl/Cmd+Z (Shift = redo), Ctrl/Cmd+Y.
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const key = event.key.toLowerCase()
+        if (key === 'z') {
+          event.preventDefault()
+          if (event.shiftKey) redo()
+          else undo()
+          return
+        }
+        if (key === 'y') {
+          event.preventDefault()
+          redo()
+          return
+        }
+      }
 
       if (event.code === 'Space') {
         event.preventDefault()
@@ -625,7 +680,7 @@ export default function Canvas({
     // `camera`/`toolState`/`selectedIds` are dependencies so world-point
     // conversion, input modes and selection rules never go stale;
     // element/draft state is reached via refs.
-  }, [camera, toolState, selectedIds, onElementsChange, onSelectionChange, openTextEditor])
+  }, [camera, toolState, selectedIds, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
 
   /** Apply a style patch to the current selection (style panel). */
   const patchStyle = (patch: Partial<Style>) => {
@@ -634,6 +689,8 @@ export default function Canvas({
     elementsRef.current = next
     setElements(next)
     onElementsChange?.(next)
+    // Slider drags coalesce into a single undo step.
+    recordHistory(next, { coalesceKey: 'style' })
   }
 
   const selectedElements = selectedIds.length
