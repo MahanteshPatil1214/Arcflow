@@ -1,7 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Canvas from './Canvas'
-import { createDefaultStyle, type Element, type RectangleElement } from './types'
+import {
+  createDefaultStyle,
+  type ArrowElement,
+  type Element,
+  type RectangleElement,
+} from './types'
 
 function setup() {
   const onElementsChange = vi.fn()
@@ -782,5 +787,81 @@ describe('Canvas style panel', () => {
     expect(elements.find((el) => el.id === 'a')?.style.fontSize).toBe(
       createDefaultStyle().fontSize,
     )
+  })
+})
+
+describe('Canvas bound connectors', () => {
+  beforeEach(stubCanvas)
+
+  const rectA: RectangleElement = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    render(
+      <Canvas scene={{ elements: [rectA] }} onElementsChange={onElementsChange} onSelectionChange={vi.fn()} />,
+    )
+    return { canvas: screen.getByTestId('canvas'), onElementsChange }
+  }
+
+  function drag(canvas: HTMLElement, fromX: number, fromY: number, toX: number, toY: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: fromX, clientY: fromY })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  function committed(onElementsChange: ReturnType<typeof vi.fn>): Element[] {
+    return onElementsChange.mock.calls.at(-1)?.[0] ?? []
+  }
+
+  it('binds a drawn arrow to the shape under it and follows when the shape moves', () => {
+    const { canvas, onElementsChange } = setup()
+
+    // Draw an arrow starting inside the rectangle, ending in empty space.
+    fireEvent.click(screen.getByRole('button', { name: 'Arrow' }))
+    drag(canvas, 50, 25, 300, 100)
+
+    const drawn = committed(onElementsChange)
+    const arrow = drawn.find((el) => el.id !== 'a') as ArrowElement
+    expect(arrow.type).toBe('arrow')
+    expect(arrow.fromId).toBe('a')
+    expect(arrow.toId).toBeUndefined()
+    // Start snapped onto the rectangle's border (right edge, y = 40).
+    expect(arrow.from).toEqual({ x: 100, y: 40 })
+
+    // Move the rectangle by (50, 50) — the arrow must stay attached.
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    drag(canvas, 10, 10, 60, 60)
+
+    const moved = committed(onElementsChange)
+    const movedRect = moved.find((el) => el.id === 'a')
+    const movedArrow = moved.find((el) => el.id === arrow.id) as ArrowElement
+    expect(movedRect).toMatchObject({ x: 50, y: 50 })
+
+    // Rect centre (100,75) -> towards (300,100) hits the right edge at (150,81.25).
+    expect(movedArrow.from).toEqual({ x: 150, y: 81.25 })
+    expect(movedArrow.x).toBe(150)
+    expect(movedArrow.y).toBe(81.25)
+    expect(movedArrow.to).toEqual({ x: 300, y: 100 })
+  })
+
+  it('an arrow drawn in empty space stays free', () => {
+    const { canvas, onElementsChange } = setup()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arrow' }))
+    drag(canvas, 400, 300, 500, 350)
+
+    const arrow = committed(onElementsChange).find((el) => el.id !== 'a') as ArrowElement
+    expect(arrow.fromId).toBeUndefined()
+    expect(arrow.toId).toBeUndefined()
+    expect(arrow.from).toEqual({ x: 400, y: 300 })
   })
 })

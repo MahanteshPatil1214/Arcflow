@@ -28,6 +28,7 @@ import {
   unionSelection,
 } from '../tools/selection'
 import type { Box } from '../tools/selection'
+import { bindEndpoints, isConnector, resolveBindings } from '../tools/binding'
 import {
   angleAt,
   handleAt,
@@ -127,6 +128,8 @@ interface EditingState {
  * - Drag a selected element to move the whole selection
  * - A single selection shows resize handles (corners/edges) and a rotate
  *   handle above — drag them to transform the shape
+ * - Lines/arrows drawn over a shape bind to its edge and follow it when
+ *   it moves or resizes
  */
 export default function Canvas({
   scene = demoScene,
@@ -162,9 +165,10 @@ export default function Canvas({
   }
 
   const applyElements = (next: Element[]) => {
-    elementsRef.current = next
-    setElements(next)
-    onElementsChange?.(next)
+    const resolved = resolveBindings(next)
+    elementsRef.current = resolved
+    setElements(resolved)
+    onElementsChange?.(resolved)
   }
 
   /**
@@ -282,16 +286,19 @@ export default function Canvas({
     }
 
     const addElement = (element: Element) => {
-      const next = [...elementsRef.current, element]
+      // A drawn connector binds to the shapes its endpoints land on.
+      const bound = isConnector(element) ? bindEndpoints(element, elementsRef.current) : element
+      const next = [...elementsRef.current, bound]
       elementsRef.current = next
       setElements(next)
       onElementsChange?.(next)
     }
 
     const applyElements = (next: Element[]) => {
-      elementsRef.current = next
-      setElements(next)
-      onElementsChange?.(next)
+      const resolved = resolveBindings(next)
+      elementsRef.current = resolved
+      setElements(resolved)
+      onElementsChange?.(resolved)
     }
 
     const applySelection = (ids: string[]) => {
@@ -495,8 +502,10 @@ export default function Canvas({
       const transform = transformRef.current
       if (transform) {
         const next = computeTransformed(transform, world)
-        const updated = elementsRef.current.map((element) =>
-          element.id === transform.snapshot.id ? next : element,
+        const updated = resolveBindings(
+          elementsRef.current.map((element) =>
+            element.id === transform.snapshot.id ? next : element,
+          ),
         )
         elementsRef.current = updated
         setElements(updated)
@@ -508,7 +517,7 @@ export default function Canvas({
         const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
         if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
         if (move.moved) {
-          const next = moveElements(move.snapshot, move.ids, delta)
+          const next = resolveBindings(moveElements(move.snapshot, move.ids, delta))
           elementsRef.current = next
           setElements(next)
         }

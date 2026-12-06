@@ -91,6 +91,7 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 | Resize | Drag a corner/edge handle (single selection) |
 | Rotate | Drag the round handle above (single selection) |
 | Style panel | Top-right panel edits stroke, fill, width, font and opacity for the selection |
+| Bound connectors | Lines/arrows drawn over a shape attach to its edge and follow it when it moves |
 
 ## License
 

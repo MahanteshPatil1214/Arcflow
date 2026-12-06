@@ -68,12 +68,20 @@ export interface LineElement extends BaseElement {
   type: 'line'
   from: Point
   to: Point
+  /** Element the start point is bound to (connector follows it). */
+  fromId?: string
+  /** Element the end point is bound to. */
+  toId?: string
 }
 
 export interface ArrowElement extends BaseElement {
   type: 'arrow'
   from: Point
   to: Point
+  /** Element the start point is bound to (connector follows it). */
+  fromId?: string
+  /** Element the end point is bound to. */
+  toId?: string
 }
 
 export interface FreehandElement extends BaseElement {
