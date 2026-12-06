@@ -970,3 +970,163 @@ describe('Canvas undo and redo', () => {
     expect(lastElements(onElementsChange)).toHaveLength(2) // nothing to redo
   })
 })
+
+describe('Canvas clipboard, grouping, z-order and snap', () => {
+  beforeEach(stubCanvas)
+
+  const rectA: RectangleElement = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    style: createDefaultStyle(),
+  }
+  const rectB: RectangleElement = { ...rectA, id: 'b', x: 200 }
+
+  function setup() {
+    const onElementsChange = vi.fn()
+    const onSelectionChange = vi.fn()
+    render(
+      <Canvas
+        scene={{ elements: [rectA, rectB] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={onSelectionChange}
+      />,
+    )
+    return {
+      canvas: screen.getByTestId('canvas'),
+      onElementsChange,
+      onSelectionChange,
+    }
+  }
+
+  function click(canvas: HTMLElement, x: number, y: number, options: Record<string, unknown> = {}) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y, ...options })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: x, clientY: y, ...options })
+  }
+
+  function drag(canvas: HTMLElement, fromX: number, fromY: number, toX: number, toY: number) {
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: fromX, clientY: fromY })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: toX, clientY: toY })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: toX, clientY: toY })
+  }
+
+  function lastElements(onElementsChange: ReturnType<typeof vi.fn>): Element[] {
+    return onElementsChange.mock.calls.at(-1)?.[0] ?? []
+  }
+
+  function lastSelection(onSelectionChange: ReturnType<typeof vi.fn>): string[] {
+    return onSelectionChange.mock.calls.at(-1)?.[0] ?? []
+  }
+
+  function keyDown(init: Record<string, unknown>) {
+    fireEvent.keyDown(window, init)
+  }
+
+  it('copies and pastes with fresh ids and a grid-step offset', () => {
+    const { canvas, onElementsChange, onSelectionChange } = setup()
+
+    click(canvas, 50, 25) // select A
+    keyDown({ key: 'c', ctrlKey: true })
+    keyDown({ key: 'v', ctrlKey: true })
+
+    const elements = lastElements(onElementsChange)
+    expect(elements).toHaveLength(3)
+    const pasted = elements[2]
+    expect(pasted.id).not.toBe('a')
+    expect(pasted).toMatchObject({ x: 10, y: 10 })
+    expect(lastSelection(onSelectionChange)).toEqual([pasted.id])
+  })
+
+  it('duplicates the selection with Ctrl+D', () => {
+    const { canvas, onElementsChange, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    keyDown({ key: 'd', ctrlKey: true })
+
+    const elements = lastElements(onElementsChange)
+    expect(elements).toHaveLength(3)
+    expect(elements[2]).toMatchObject({ id: expect.any(String), x: 10, y: 10 })
+    expect(lastSelection(onSelectionChange)).toEqual([elements[2].id])
+  })
+
+  it('deletes the selection with the Delete key', () => {
+    const { canvas, onElementsChange, onSelectionChange } = setup()
+
+    click(canvas, 50, 25)
+    keyDown({ key: 'Delete' })
+
+    expect(lastElements(onElementsChange).map((el) => el.id)).toEqual(['b'])
+    expect(lastSelection(onSelectionChange)).toEqual([])
+  })
+
+  it('groups selection so a click selects and moves the whole group', () => {
+    const { canvas, onElementsChange, onSelectionChange } = setup()
+
+    click(canvas, 50, 25) // select A
+    click(canvas, 220, 20, { shiftKey: true }) // add B
+    keyDown({ key: 'g', ctrlKey: true })
+
+    const grouped = lastElements(onElementsChange)
+    expect(grouped[0].groupId).toBeDefined()
+    expect(grouped[0].groupId).toBe(grouped[1].groupId)
+
+    // A fresh click on a member selects the whole group...
+    keyDown({ code: 'Escape' })
+    click(canvas, 50, 25)
+    expect(lastSelection(onSelectionChange)).toEqual(['a', 'b'])
+
+    // ...and dragging the member moves the group.
+    drag(canvas, 50, 25, 100, 75)
+    const moved = lastElements(onElementsChange)
+    expect(moved.find((el) => el.id === 'a')).toMatchObject({ x: 50, y: 50 })
+    expect(moved.find((el) => el.id === 'b')).toMatchObject({ x: 250, y: 50 })
+
+    // Ungroup: a click selects only the pressed element again.
+    keyDown({ key: 'g', ctrlKey: true, shiftKey: true })
+    keyDown({ code: 'Escape' })
+    click(canvas, 75, 75) // inside moved A (50..150, 50..100)
+    expect(lastSelection(onSelectionChange)).toEqual(['a'])
+  })
+
+  it('reorders with the z-order shortcuts', () => {
+    const { canvas, onElementsChange } = setup()
+
+    click(canvas, 50, 25) // select A
+    keyDown({ code: 'BracketRight', key: '}', ctrlKey: true, shiftKey: true })
+    expect(lastElements(onElementsChange).map((el) => el.id)).toEqual(['b', 'a'])
+
+    keyDown({ code: 'BracketLeft', key: '{', ctrlKey: true, shiftKey: true })
+    expect(lastElements(onElementsChange).map((el) => el.id)).toEqual(['a', 'b'])
+
+    keyDown({ code: 'BracketRight', key: ']', ctrlKey: true })
+    expect(lastElements(onElementsChange).map((el) => el.id)).toEqual(['b', 'a'])
+
+    keyDown({ code: 'BracketLeft', key: '[', ctrlKey: true })
+    expect(lastElements(onElementsChange).map((el) => el.id)).toEqual(['a', 'b'])
+  })
+
+  it('snaps drawing and moves once snap is toggled on', () => {
+    const { canvas, onElementsChange } = setup()
+
+    keyDown({ code: 'Quote', key: "'", ctrlKey: true }) // toggle snapping
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
+    drag(canvas, 13, 17, 47, 53)
+    const drawn = lastElements(onElementsChange).find(
+      (el) => el.id !== 'a' && el.id !== 'b',
+    )
+    expect(drawn).toMatchObject({ x: 10, y: 20, w: 40, h: 30 })
+
+    // Move it: primary (10,20) + raw delta (11,11) snaps to (20,30).
+    // Drag from the centre: near a handle would resize instead.
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    click(canvas, 30, 35) // centre of the drawn rect
+    drag(canvas, 30, 35, 41, 46)
+    const moved = lastElements(onElementsChange).find((el) => el.id === drawn?.id)
+    expect(moved).toMatchObject({ x: 20, y: 30 })
+  })
+})

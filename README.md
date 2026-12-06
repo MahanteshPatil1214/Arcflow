@@ -93,6 +93,11 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 | Style panel | Top-right panel edits stroke, fill, width, font and opacity for the selection |
 | Bound connectors | Lines/arrows drawn over a shape attach to its edge and follow it when it moves |
 | Undo / Redo | **Ctrl/Cmd** + **Z** to undo, **Ctrl/Cmd** + **Y** or **Shift** + **Z** to redo |
+| Copy / Paste / Duplicate | **Ctrl/Cmd** + **C** / **V** / **D** (pasted copies get fresh ids, one grid step offset) |
+| Delete | **Delete** or **Backspace** |
+| Group / Ungroup | **Ctrl/Cmd** + **G** / **Ctrl/Cmd** + **Shift** + **G** — clicking a member selects the whole group |
+| Z-order | **Ctrl/Cmd** + **]** / **[** moves a layer up/down; add **Shift** for front/back |
+| Snap to grid | **Ctrl/Cmd** + **'** toggles 10-unit snapping for drawing and moves |
 
 ## License
 

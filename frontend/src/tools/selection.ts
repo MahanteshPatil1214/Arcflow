@@ -1,8 +1,9 @@
 import type { Element, Point } from '../engine/types'
+import { createId } from '../engine/id'
 
 /**
- * Selection logic (Phase 2.1): pure helpers for click/shift-click,
- * marquee (box) selection and moving selected elements.
+ * Selection logic (Phase 2.6): pure helpers for click/shift-click,
+ * marquee (box) selection, moving selected elements, and groups.
  */
 
 /** Axis-aligned box in world coordinates. */
@@ -24,16 +25,22 @@ export function normalizeBox(a: Point, b: Point): Box {
 }
 
 /**
- * Selection after clicking an element: replace, or toggle with Shift.
+ * Selection after clicking elements (`ids` is the hit element already
+ * expanded to its group): replace, keep the current selection for a
+ * plain press (so the press can drag it), or toggle with Shift.
  * Returns a new array (identity preserved when nothing changes).
  */
 export function selectionAfterElementClick(
   current: string[],
-  id: string,
+  ids: string[],
   additive: boolean,
 ): string[] {
-  if (!additive) return current.length === 1 && current[0] === id ? current : [id]
-  return current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+  if (ids.length === 0) return current
+  if (additive) {
+    const allSelected = ids.every((id) => current.includes(id))
+    return allSelected ? current.filter((id) => !ids.includes(id)) : unionSelection(current, ids)
+  }
+  return current.includes(ids[0]) ? current : ids
 }
 
 /** Selection after clicking empty canvas: clear, or keep with Shift. */
@@ -106,4 +113,54 @@ export function moveElements(
         return moved
     }
   })
+}
+
+/**
+ * Expand `ids` with every member of the groups those elements belong
+ * to. Result is in document order; returns `ids` untouched when nothing
+ * is grouped.
+ */
+export function expandGroups(elements: Element[], ids: string[]): string[] {
+  const wanted = new Set(ids)
+  const groups = new Set<string>()
+  for (const element of elements) {
+    if (wanted.has(element.id) && element.groupId) groups.add(element.groupId)
+  }
+  if (groups.size === 0) return ids
+
+  const expanded = new Set(ids)
+  for (const element of elements) {
+    if (element.groupId && groups.has(element.groupId)) expanded.add(element.id)
+  }
+  return elements.filter((element) => expanded.has(element.id)).map((element) => element.id)
+}
+
+/** Put the selection under one new group id (needs at least two elements). */
+export function groupElements(elements: Element[], ids: string[]): Element[] {
+  if (ids.length < 2) return elements
+  const selected = new Set(ids)
+  const groupId = createId()
+
+  let changed = false
+  const next = elements.map((element) => {
+    if (!selected.has(element.id)) return element
+    changed = true
+    return { ...element, groupId }
+  })
+  return changed ? next : elements
+}
+
+/** Clear group membership on the selected elements. */
+export function ungroupElements(elements: Element[], ids: string[]): Element[] {
+  const selected = new Set(ids)
+
+  let changed = false
+  const next = elements.map((element) => {
+    if (!selected.has(element.id) || !element.groupId) return element
+    changed = true
+    const copy = { ...element }
+    delete copy.groupId
+    return copy
+  })
+  return changed ? next : elements
 }

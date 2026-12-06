@@ -20,15 +20,21 @@ import { render } from './renderer'
 import { elementAtPoint, toLocalCoordinates } from './registry'
 import type { Element, ElementType, Point, Scene, Style } from './types'
 import {
+  expandGroups,
+  groupElements,
   idsInBox,
   moveElements,
   normalizeBox,
   selectionAfterElementClick,
   selectionAfterEmptyClick,
   unionSelection,
+  ungroupElements,
 } from '../tools/selection'
 import type { Box } from '../tools/selection'
 import { bindEndpoints, isConnector, resolveBindings } from '../tools/binding'
+import { cloneElements, PASTE_OFFSET } from '../tools/clipboard'
+import { snapMoveDelta, snapPoint } from '../tools/snap'
+import { bringToFront, moveBackward, moveForward, sendToBack } from '../tools/zorder'
 import {
   initHistory,
   pushHistory,
@@ -60,8 +66,8 @@ interface MoveState {
   snapshot: Element[]
   ids: string[]
   moved: boolean
-  /** Element pressed — a click (no move) collapses the selection to it. */
-  hitId: string
+  /** Selection restored when a press does not move (a plain click). */
+  collapseTo: string[]
   /** Collapse on a click only for plain presses (not Shift). */
   collapse: boolean
 }
@@ -139,6 +145,11 @@ interface EditingState {
  * - Lines/arrows drawn over a shape bind to its edge and follow it when
  *   it moves or resizes
  * - Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z redoes
+ * - Ctrl/Cmd+C/V copy/paste, Ctrl/Cmd+D duplicate, Delete/Backspace removes
+ * - Ctrl/Cmd+G groups the selection, Ctrl/Cmd+Shift+G ungroups; clicking
+ *   a member selects (and moves) the whole group
+ * - Ctrl/Cmd+] / Ctrl/Cmd+[ shift z-order (with Shift: front / back)
+ * - Ctrl/Cmd+' toggles snap-to-grid (drawing points and moves)
  */
 export default function Canvas({
   scene = demoScene,
@@ -153,6 +164,7 @@ export default function Canvas({
   const panLastRef = useRef({ x: 0, y: 0 })
   const elementsRef = useRef<Element[]>(scene.elements)
   const historyRef = useRef<HistoryState>(initHistory(scene.elements))
+  const clipboardRef = useRef<Element[]>([])
   const moveRef = useRef<MoveState | null>(null)
   const marqueeRef = useRef<MarqueeState | null>(null)
   const transformRef = useRef<TransformState | null>(null)
@@ -168,6 +180,8 @@ export default function Canvas({
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [marquee, setMarquee] = useState<Box | null>(null)
+  /** Snap-to-grid (Ctrl/Cmd+'), off by default. */
+  const [snapEnabled, setSnapEnabled] = useState(false)
 
   const closeEditing = () => {
     editingRef.current = null
@@ -351,6 +365,47 @@ export default function Canvas({
       if (next !== historyRef.current) applyHistoryState(next)
     }
 
+    const copySelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      clipboardRef.current = elementsRef.current.filter((element) => selected.has(element.id))
+    }
+
+    const pasteClipboard = () => {
+      if (clipboardRef.current.length === 0) return
+      const pasted = cloneElements(clipboardRef.current, { x: PASTE_OFFSET, y: PASTE_OFFSET })
+      applyElements([...elementsRef.current, ...pasted])
+      applySelection(pasted.map((element) => element.id))
+    }
+
+    const duplicateSelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      const picked = elementsRef.current.filter((element) => selected.has(element.id))
+      if (picked.length === 0) return
+      const copies = cloneElements(picked, { x: PASTE_OFFSET, y: PASTE_OFFSET })
+      applyElements([...elementsRef.current, ...copies])
+      applySelection(copies.map((element) => element.id))
+    }
+
+    const deleteSelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      const next = elementsRef.current.filter((element) => !selected.has(element.id))
+      if (next.length === elementsRef.current.length) return
+      // resolveBindings drops connector bindings whose target is gone.
+      applyElements(next)
+      applySelection([])
+    }
+
+    /** Move delta, snapped so the first moved element lands on the grid. */
+    const moveDelta = (move: MoveState, world: Point): Point => {
+      const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
+      if (!snapEnabled) return delta
+      const primary = move.snapshot.find((element) => move.ids.includes(element.id))
+      return snapMoveDelta(primary, delta)
+    }
+
     /** Current geometry of a resize/rotate drag at the world point. */
     const computeTransformed = (state: TransformState, world: Point): Element => {
       if (state.kind === 'resize' && state.handle) {
@@ -393,7 +448,7 @@ export default function Canvas({
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget()) return
 
-      // Undo/redo: Ctrl/Cmd+Z (Shift = redo), Ctrl/Cmd+Y.
+      // Editing shortcuts on Ctrl/Cmd (+Shift for the alternate form).
       if ((event.ctrlKey || event.metaKey) && !event.altKey) {
         const key = event.key.toLowerCase()
         if (key === 'z') {
@@ -407,6 +462,56 @@ export default function Canvas({
           redo()
           return
         }
+        if (key === 'c') {
+          event.preventDefault()
+          copySelection()
+          return
+        }
+        if (key === 'v') {
+          event.preventDefault()
+          pasteClipboard()
+          return
+        }
+        if (key === 'd') {
+          event.preventDefault()
+          duplicateSelection()
+          return
+        }
+        if (key === 'g') {
+          event.preventDefault()
+          const next = event.shiftKey
+            ? ungroupElements(elementsRef.current, selectedIds)
+            : groupElements(elementsRef.current, selectedIds)
+          if (next !== elementsRef.current) applyElements(next)
+          return
+        }
+        if (event.code === 'Quote') {
+          event.preventDefault()
+          setSnapEnabled((enabled) => !enabled)
+          return
+        }
+        if (event.code === 'BracketRight' || event.code === 'BracketLeft') {
+          event.preventDefault()
+          const up = event.code === 'BracketRight'
+          const next = event.shiftKey
+            ? up
+              ? bringToFront(elementsRef.current, selectedIds)
+              : sendToBack(elementsRef.current, selectedIds)
+            : up
+              ? moveForward(elementsRef.current, selectedIds)
+              : moveBackward(elementsRef.current, selectedIds)
+          if (next !== elementsRef.current) applyElements(next)
+          return
+        }
+      }
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        event.preventDefault()
+        deleteSelection()
+        return
       }
 
       if (event.code === 'Space') {
@@ -458,7 +563,10 @@ export default function Canvas({
       }
 
       if (event.button !== 0) return
-      const world = worldPointFromEvent(event)
+      const raw = worldPointFromEvent(event)
+      // Drawing and text placement snap to the grid when snapping is on;
+      // select/pan work in raw coordinates (handles, marquee, hit tests).
+      const world = snapEnabled && (mode === 'draw' || mode === 'text') ? snapPoint(raw) : raw
 
       if (mode === 'text') {
         event.preventDefault()
@@ -500,25 +608,16 @@ export default function Canvas({
 
         const hit = elementAtPoint({ elements: elementsRef.current }, world)
         if (hit) {
-          let nextSelection: string[]
-          if (additive) {
-            nextSelection = selectionAfterElementClick(selectedIds, hit.id, true)
-            applySelection(nextSelection)
-            if (!nextSelection.includes(hit.id)) return // toggled off: no move
-          } else if (selectedIds.includes(hit.id)) {
-            // Keep the multi-selection so the press can drag all of it;
-            // a click without movement collapses to the pressed element.
-            nextSelection = selectedIds
-          } else {
-            nextSelection = [hit.id]
-            applySelection(nextSelection)
-          }
+          const targetIds = expandGroups(elementsRef.current, [hit.id])
+          const nextSelection = selectionAfterElementClick(selectedIds, targetIds, additive)
+          applySelection(nextSelection)
+          if (additive && !nextSelection.includes(hit.id)) return // toggled off: no move
           moveRef.current = {
             origin: world,
             snapshot: elementsRef.current,
             ids: nextSelection,
             moved: false,
-            hitId: hit.id,
+            collapseTo: targetIds,
             collapse: !additive,
           }
           canvas.setPointerCapture(event.pointerId)
@@ -572,7 +671,7 @@ export default function Canvas({
         const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
         if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
         if (move.moved) {
-          const next = resolveBindings(moveElements(move.snapshot, move.ids, delta))
+          const next = resolveBindings(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
           elementsRef.current = next
           setElements(next)
         }
@@ -585,7 +684,8 @@ export default function Canvas({
       }
 
       if (!drawingRef.current) return
-      setDraft(updateDraft(draftRef.current, world, draftOriginRef.current))
+      const drawPoint = snapEnabled ? snapPoint(world) : world
+      setDraft(updateDraft(draftRef.current, drawPoint, draftOriginRef.current))
     }
 
     const onPointerUp = (event: PointerEvent) => {
@@ -622,10 +722,9 @@ export default function Canvas({
           canvas.releasePointerCapture(event.pointerId)
         }
         if (move.moved) {
-          const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
-          applyElements(moveElements(move.snapshot, move.ids, delta))
+          applyElements(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
         } else if (move.collapse) {
-          applySelection([move.hitId])
+          applySelection(move.collapseTo)
         }
         return
       }
@@ -640,7 +739,7 @@ export default function Canvas({
         const box = normalizeBox(marqueeDrag.origin, world)
         const picked =
           box.w >= MIN_MARQUEE || box.h >= MIN_MARQUEE
-            ? idsInBox(elementsRef.current, box)
+            ? expandGroups(elementsRef.current, idsInBox(elementsRef.current, box))
             : []
         applySelection(
           marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked,
@@ -680,7 +779,7 @@ export default function Canvas({
     // `camera`/`toolState`/`selectedIds` are dependencies so world-point
     // conversion, input modes and selection rules never go stale;
     // element/draft state is reached via refs.
-  }, [camera, toolState, selectedIds, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
+  }, [camera, toolState, selectedIds, snapEnabled, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
 
   /** Apply a style patch to the current selection (style panel). */
   const patchStyle = (patch: Partial<Style>) => {

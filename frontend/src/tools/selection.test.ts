@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import type { Element } from '../engine/types'
 import { createDefaultStyle } from '../engine/types'
 import {
+  expandGroups,
+  groupElements,
   idsInBox,
   moveElements,
   normalizeBox,
   selectionAfterElementClick,
   selectionAfterEmptyClick,
   unionSelection,
+  ungroupElements,
 } from './selection'
 
 function rect(id: string, x: number, y: number, w = 50, h = 30): Element {
@@ -48,21 +51,32 @@ describe('normalizeBox', () => {
 
 describe('selectionAfterElementClick', () => {
   it('replaces the selection on a plain click', () => {
-    expect(selectionAfterElementClick(['a', 'b'], 'c', false)).toEqual(['c'])
+    expect(selectionAfterElementClick(['a', 'b'], ['c'], false)).toEqual(['c'])
   })
 
   it('keeps the selection when clicking the only selected element', () => {
     const current = ['a']
-    expect(selectionAfterElementClick(current, 'a', false)).toBe(current)
+    expect(selectionAfterElementClick(current, ['a'], false)).toBe(current)
+  })
+
+  it('keeps a multi-selection for the press that will drag it', () => {
+    const current = ['a', 'b']
+    expect(selectionAfterElementClick(current, ['a'], false)).toBe(current)
   })
 
   it('adds and removes with Shift', () => {
-    expect(selectionAfterElementClick(['a'], 'b', true)).toEqual(['a', 'b'])
-    expect(selectionAfterElementClick(['a', 'b'], 'a', true)).toEqual(['b'])
+    expect(selectionAfterElementClick(['a'], ['b'], true)).toEqual(['a', 'b'])
+    expect(selectionAfterElementClick(['a', 'b'], ['a'], true)).toEqual(['b'])
+  })
+
+  it('toggles a whole group at once', () => {
+    expect(selectionAfterElementClick([], ['a', 'b'], true)).toEqual(['a', 'b'])
+    expect(selectionAfterElementClick(['a', 'b'], ['a', 'b'], true)).toEqual([])
+    expect(selectionAfterElementClick(['x'], ['a', 'b'], true)).toEqual(['x', 'a', 'b'])
   })
 
   it('selects a single element when Shift introduces it', () => {
-    expect(selectionAfterElementClick([], 'a', true)).toEqual(['a'])
+    expect(selectionAfterElementClick([], ['a'], true)).toEqual(['a'])
   })
 })
 
@@ -154,5 +168,62 @@ describe('moveElements', () => {
         { x: 7, y: 17 },
       ],
     })
+  })
+})
+
+describe('expandGroups', () => {
+  const elements = [
+    { ...rect('a', 0, 0), groupId: 'g1' },
+    { ...rect('b', 100, 0), groupId: 'g1' },
+    rect('c', 200, 0),
+    { ...rect('d', 300, 0), groupId: 'g2' },
+  ]
+
+  it('expands to all group members in document order', () => {
+    expect(expandGroups(elements, ['b'])).toEqual(['a', 'b'])
+    expect(expandGroups(elements, ['a', 'c'])).toEqual(['a', 'b', 'c'])
+  })
+
+  it('returns the input ids untouched when nothing is grouped', () => {
+    const ids = ['c']
+    expect(expandGroups(elements, ids)).toBe(ids)
+  })
+})
+
+describe('groupElements / ungroupElements', () => {
+  it('assigns one shared group id to the selection', () => {
+    const elements = [rect('a', 0, 0), rect('b', 100, 0), rect('c', 200, 0)]
+    const grouped = groupElements(elements, ['a', 'b'])
+
+    expect(grouped[0].groupId).toBeDefined()
+    expect(grouped[0].groupId).toBe(grouped[1].groupId)
+    expect(grouped[2].groupId).toBeUndefined()
+    expect(elements[0].groupId).toBeUndefined() // input never mutated
+  })
+
+  it('needs at least two elements', () => {
+    const elements = [rect('a', 0, 0)]
+    expect(groupElements(elements, ['a'])).toBe(elements)
+    expect(groupElements(elements, [])).toBe(elements)
+  })
+
+  it('clears group ids on the selection only', () => {
+    const elements = [
+      { ...rect('a', 0, 0), groupId: 'g1' },
+      { ...rect('b', 100, 0), groupId: 'g1' },
+      { ...rect('c', 200, 0), groupId: 'g2' },
+    ]
+    const next = ungroupElements(elements, ['a', 'b'])
+
+    expect(next[0].groupId).toBeUndefined()
+    expect(next[1].groupId).toBeUndefined()
+    expect(next[2].groupId).toBe('g2')
+    expect(elements[0].groupId).toBe('g1') // input never mutated
+  })
+
+  it('returns the input when nothing is grouped', () => {
+    const elements = [rect('a', 0, 0)]
+    expect(ungroupElements(elements, ['a'])).toBe(elements)
+    expect(ungroupElements(elements, [])).toBe(elements)
   })
 })
