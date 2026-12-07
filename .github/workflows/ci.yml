@@ -28,6 +28,22 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: arcflow
+          POSTGRES_PASSWORD: arcflow
+          POSTGRES_DB: arcflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://arcflow:arcflow@localhost:5432/arcflow_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
