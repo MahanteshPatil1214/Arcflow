@@ -15,6 +15,10 @@ function mockContext() {
     strokeRect: vi.fn(),
     fillText: vi.fn(),
     setLineDash: vi.fn(),
+    beginPath: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -89,5 +93,55 @@ describe('render', () => {
     render(ctx, sceneWith(element), camera, 800, 600, 1)
 
     expect(ctx.globalAlpha).toBe(0.4)
+  })
+
+  it('draws selection outlines for selected elements', () => {
+    const ctx = mockContext()
+    const element: Element = {
+      id: 'r',
+      type: 'rectangle',
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 50,
+      rotation: 0,
+      style: createDefaultStyle(),
+    }
+    render(ctx, sceneWith(element), camera, 800, 600, 1, { selected: ['r'] })
+
+    // Outline expanded by half the (2px) selection width.
+    expect(ctx.strokeRect).toHaveBeenCalledWith(-1, -1, 102, 52)
+    expect(ctx.strokeStyle).toBe('#2563eb')
+  })
+
+  it('draws resize handles and the rotate knob for a single selection', () => {
+    const ctx = mockContext()
+    const element: Element = {
+      id: 'r',
+      type: 'rectangle',
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 50,
+      rotation: 0,
+      style: createDefaultStyle(),
+    }
+    render(ctx, sceneWith(element), camera, 800, 600, 1, {
+      handles: { x: 0, y: 0, w: 100, h: 50, rotation: 0 },
+    })
+
+    expect(ctx.strokeRect).toHaveBeenCalledWith(-4, -4, 8, 8) // nw handle
+    expect(ctx.strokeRect).toHaveBeenCalledWith(96, 46, 8, 8) // se handle
+    expect(ctx.arc).toHaveBeenCalledWith(50, -26, 4, 0, Math.PI * 2) // rotate knob
+  })
+
+  it('draws the marquee fill', () => {
+    const ctx = mockContext()
+    render(ctx, { elements: [] }, camera, 800, 600, 1, {
+      marquee: { x: 10, y: 20, w: 100, h: 50 },
+    })
+
+    expect(ctx.fillRect).toHaveBeenCalledWith(10, 20, 100, 50)
+    expect(ctx.strokeRect).toHaveBeenCalledWith(10, 20, 100, 50)
   })
 })

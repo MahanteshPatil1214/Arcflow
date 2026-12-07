@@ -80,6 +80,27 @@ The frontend canvas supports infinite pan/zoom, drawing and inline text editing:
 
 Tools can also be switched with the floating toolbar; the active tool is highlighted.
 
+## Editing (Phase 2)
+
+| Action | Input |
+|---|---|
+| Select | Click an element (Select tool, **V**) |
+| Add / remove from selection | **Shift** + click |
+| Box select | Drag on empty canvas (**Shift** keeps the old selection) |
+| Move | Drag a selected element (moves the whole selection) |
+| Resize | Drag a corner/edge handle (single selection) |
+| Rotate | Drag the round handle above (single selection) |
+| Style panel | Top-right panel edits stroke, fill, width, font and opacity for the selection |
+| Bound connectors | Lines/arrows drawn over a shape attach to its edge and follow it when it moves |
+| Undo / Redo | **Ctrl/Cmd** + **Z** to undo, **Ctrl/Cmd** + **Y** or **Shift** + **Z** to redo |
+| Copy / Paste / Duplicate | **Ctrl/Cmd** + **C** / **V** / **D** (pasted copies get fresh ids, one grid step offset) |
+| Delete | **Delete** or **Backspace** |
+| Group / Ungroup | **Ctrl/Cmd** + **G** / **Ctrl/Cmd** + **Shift** + **G** — clicking a member selects the whole group |
+| Z-order | **Ctrl/Cmd** + **]** / **[** moves a layer up/down; add **Shift** for front/back |
+| Snap to grid | **Ctrl/Cmd** + **'** toggles 10-unit snapping for drawing and moves |
+| Export | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene |
+| Import | **Import JSON** in the file bar replaces the scene with a previously exported JSON file |
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

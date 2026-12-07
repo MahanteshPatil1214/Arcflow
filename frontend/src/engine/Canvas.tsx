@@ -2,7 +2,10 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
+import FileBar from '../tools/FileBar'
 import Toolbar from '../tools/Toolbar'
+import StylePanel from '../tools/StylePanel'
+import { applyStylePatch } from '../tools/style'
 import { commitDraft, createDraft, updateDraft } from '../tools/drawing'
 import {
   cursorFor,
@@ -15,13 +18,78 @@ import {
 import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
-import { elementAtPoint } from './registry'
+import { elementAtPoint, toLocalCoordinates } from './registry'
 import type { Element, ElementType, Point, Scene, Style } from './types'
+import {
+  expandGroups,
+  groupElements,
+  idsInBox,
+  moveElements,
+  normalizeBox,
+  selectionAfterElementClick,
+  selectionAfterEmptyClick,
+  unionSelection,
+  ungroupElements,
+} from '../tools/selection'
+import type { Box } from '../tools/selection'
+import { bindEndpoints, isConnector, resolveBindings } from '../tools/binding'
+import { cloneElements, PASTE_OFFSET } from '../tools/clipboard'
+import { snapMoveDelta, snapPoint } from '../tools/snap'
+import { bringToFront, moveBackward, moveForward, sendToBack } from '../tools/zorder'
+import {
+  initHistory,
+  pushHistory,
+  redoHistory,
+  undoHistory,
+  type HistoryState,
+  type PushOptions,
+} from '../tools/history'
+import {
+  angleAt,
+  handleAt,
+  resizeElement,
+  rotateElement,
+  type ResizeHandleId,
+} from '../tools/transform'
 
 // Built-in shapes register themselves with the engine's shape registry.
 registerShapes()
 
 const WHEEL_ZOOM_SPEED = 0.002
+/** Drag distance (world units) before a pointer-down on an element becomes a move. */
+const MOVE_THRESHOLD = 2
+/** Marquee boxes smaller than this count as a plain click. */
+const MIN_MARQUEE = 1
+
+/** In-progress element move: snapshot + ids, resolved on pointer up. */
+interface MoveState {
+  origin: Point
+  snapshot: Element[]
+  ids: string[]
+  moved: boolean
+  /** Selection restored when a press does not move (a plain click). */
+  collapseTo: string[]
+  /** Collapse on a click only for plain presses (not Shift). */
+  collapse: boolean
+}
+
+/** In-progress marquee drag. */
+interface MarqueeState {
+  origin: Point
+  additive: boolean
+}
+
+/** In-progress resize/rotate drag of the single-selected element. */
+interface TransformState {
+  kind: 'resize' | 'rotate'
+  /** Element as it was when the handle was grabbed (anchor for the math). */
+  snapshot: Element
+  /** Resize handle, for `kind: 'resize'`. */
+  handle?: ResizeHandleId
+  /** Rotation centre (world) and drag start angle, for `kind: 'rotate'`. */
+  center: Point
+  startAngle: number
+}
 
 function isTypingTarget(): boolean {
   const el = document.activeElement
@@ -37,6 +105,8 @@ interface CanvasProps {
   scene?: Scene
   /** Called whenever a drawn element has been committed. */
   onElementsChange?: (elements: Element[]) => void
+  /** Called whenever the selection changes (also on clear). */
+  onSelectionChange?: (ids: string[]) => void
 }
 
 /** An open inline text edit (double-click to edit — Phase 1.6). */
@@ -66,8 +136,27 @@ interface EditingState {
  * - L line · A arrow · F freehand · T text · Escape resets to select
  * - Shape tools: drag to draw
  * - Text tool: click to add text; double-click any element to edit it
+ *
+ * Selection (select tool):
+ * - Click to select, Shift+click to add/remove, empty click clears
+ * - Drag on empty canvas for box select (Shift keeps the old selection)
+ * - Drag a selected element to move the whole selection
+ * - A single selection shows resize handles (corners/edges) and a rotate
+ *   handle above — drag them to transform the shape
+ * - Lines/arrows drawn over a shape bind to its edge and follow it when
+ *   it moves or resizes
+ * - Ctrl/Cmd+Z undoes, Ctrl/Cmd+Y or Shift+Ctrl/Cmd+Z redoes
+ * - Ctrl/Cmd+C/V copy/paste, Ctrl/Cmd+D duplicate, Delete/Backspace removes
+ * - Ctrl/Cmd+G groups the selection, Ctrl/Cmd+Shift+G ungroups; clicking
+ *   a member selects (and moves) the whole group
+ * - Ctrl/Cmd+] / Ctrl/Cmd+[ shift z-order (with Shift: front / back)
+ * - Ctrl/Cmd+' toggles snap-to-grid (drawing points and moves)
  */
-export default function Canvas({ scene = demoScene, onElementsChange }: CanvasProps) {
+export default function Canvas({
+  scene = demoScene,
+  onElementsChange,
+  onSelectionChange,
+}: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const drawingRef = useRef(false)
   const draftRef = useRef<Element | null>(null)
@@ -75,6 +164,11 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   const panningRef = useRef(false)
   const panLastRef = useRef({ x: 0, y: 0 })
   const elementsRef = useRef<Element[]>(scene.elements)
+  const historyRef = useRef<HistoryState>(initHistory(scene.elements))
+  const clipboardRef = useRef<Element[]>([])
+  const moveRef = useRef<MoveState | null>(null)
+  const marqueeRef = useRef<MarqueeState | null>(null)
+  const transformRef = useRef<TransformState | null>(null)
   // The ref is the commit-time source of truth: blur can fire during
   // unmount after Escape, when the state closure is already stale.
   const editingRef = useRef<EditingState | null>(null)
@@ -85,16 +179,27 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
   const [elements, setElements] = useState<Element[]>(scene.elements)
   const [draft, setDraftState] = useState<Element | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [marquee, setMarquee] = useState<Box | null>(null)
+  /** Snap-to-grid (Ctrl/Cmd+'), off by default. */
+  const [snapEnabled, setSnapEnabled] = useState(false)
 
   const closeEditing = () => {
     editingRef.current = null
     setEditing(null)
   }
 
+  /** Record a committed element change for undo/redo (stable identity). */
+  const recordHistory = useCallback((elements: Element[], options?: PushOptions) => {
+    historyRef.current = pushHistory(historyRef.current, elements, options)
+  }, [])
+
   const applyElements = (next: Element[]) => {
-    elementsRef.current = next
-    setElements(next)
-    onElementsChange?.(next)
+    const resolved = resolveBindings(next)
+    elementsRef.current = resolved
+    setElements(resolved)
+    onElementsChange?.(resolved)
+    recordHistory(resolved)
   }
 
   /**
@@ -160,7 +265,8 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     return () => observer.disconnect()
   }, [])
 
-  // Redraw whenever the camera, viewport size, elements or draft change.
+  // Redraw whenever the camera, viewport size, elements, draft or
+  // selection overlay change.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || size.width === 0 || size.height === 0) return
@@ -174,8 +280,24 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     canvas.style.height = `${size.height}px`
 
     const view: Scene = draft ? { elements: [...elements, draft] } : { elements }
-    render(ctx, view, camera, size.width, size.height, dpr)
-  }, [camera, size, elements, draft])
+    const single =
+      selectedIds.length === 1
+        ? elements.find((element) => element.id === selectedIds[0])
+        : undefined
+    render(ctx, view, camera, size.width, size.height, dpr, {
+      selected: selectedIds,
+      marquee,
+      handles: single
+        ? {
+            x: single.x,
+            y: single.y,
+            w: single.w,
+            h: single.h,
+            rotation: single.rotation,
+          }
+        : null,
+    })
+  }, [camera, size, elements, draft, selectedIds, marquee])
 
   // Cursor for the active tool (pan drags override it with 'grabbing').
   useEffect(() => {
@@ -195,10 +317,103 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     }
 
     const addElement = (element: Element) => {
-      const next = [...elementsRef.current, element]
+      // A drawn connector binds to the shapes its endpoints land on.
+      const bound = isConnector(element) ? bindEndpoints(element, elementsRef.current) : element
+      const next = [...elementsRef.current, bound]
       elementsRef.current = next
       setElements(next)
       onElementsChange?.(next)
+      recordHistory(next)
+    }
+
+    const applyElements = (next: Element[]) => {
+      const resolved = resolveBindings(next)
+      elementsRef.current = resolved
+      setElements(resolved)
+      onElementsChange?.(resolved)
+      recordHistory(resolved)
+    }
+
+    const applySelection = (ids: string[]) => {
+      if (
+        selectedIds.length === ids.length &&
+        selectedIds.every((id, index) => id === ids[index])
+      ) {
+        return
+      }
+      setSelectedIds(ids)
+      onSelectionChange?.(ids)
+    }
+
+    /** Switch the document to a history state (undo/redo). */
+    const applyHistoryState = (state: HistoryState) => {
+      historyRef.current = state
+      elementsRef.current = state.present
+      setElements(state.present)
+      onElementsChange?.(state.present)
+      // Selections pointing at removed elements are dropped.
+      const present = new Set(state.present.map((element) => element.id))
+      applySelection(selectedIds.filter((id) => present.has(id)))
+    }
+
+    const undo = () => {
+      const next = undoHistory(historyRef.current)
+      if (next !== historyRef.current) applyHistoryState(next)
+    }
+
+    const redo = () => {
+      const next = redoHistory(historyRef.current)
+      if (next !== historyRef.current) applyHistoryState(next)
+    }
+
+    const copySelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      clipboardRef.current = elementsRef.current.filter((element) => selected.has(element.id))
+    }
+
+    const pasteClipboard = () => {
+      if (clipboardRef.current.length === 0) return
+      const pasted = cloneElements(clipboardRef.current, { x: PASTE_OFFSET, y: PASTE_OFFSET })
+      applyElements([...elementsRef.current, ...pasted])
+      applySelection(pasted.map((element) => element.id))
+    }
+
+    const duplicateSelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      const picked = elementsRef.current.filter((element) => selected.has(element.id))
+      if (picked.length === 0) return
+      const copies = cloneElements(picked, { x: PASTE_OFFSET, y: PASTE_OFFSET })
+      applyElements([...elementsRef.current, ...copies])
+      applySelection(copies.map((element) => element.id))
+    }
+
+    const deleteSelection = () => {
+      if (selectedIds.length === 0) return
+      const selected = new Set(selectedIds)
+      const next = elementsRef.current.filter((element) => !selected.has(element.id))
+      if (next.length === elementsRef.current.length) return
+      // resolveBindings drops connector bindings whose target is gone.
+      applyElements(next)
+      applySelection([])
+    }
+
+    /** Move delta, snapped so the first moved element lands on the grid. */
+    const moveDelta = (move: MoveState, world: Point): Point => {
+      const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
+      if (!snapEnabled) return delta
+      const primary = move.snapshot.find((element) => move.ids.includes(element.id))
+      return snapMoveDelta(primary, delta)
+    }
+
+    /** Current geometry of a resize/rotate drag at the world point. */
+    const computeTransformed = (state: TransformState, world: Point): Element => {
+      if (state.kind === 'resize' && state.handle) {
+        const local = toLocalCoordinates(state.snapshot, world)
+        return resizeElement(state.snapshot, state.handle, local)
+      }
+      return rotateElement(state.snapshot, state.center, world, state.startAngle)
     }
 
     const worldPointFromEvent = (event: MouseEvent) => {
@@ -218,6 +433,7 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         openTextEditor(world)
         return
       }
+      applySelection([hit.id])
       const next: EditingState = {
         id: hit.id,
         value: hit.text ?? '',
@@ -233,12 +449,79 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget()) return
 
+      // Editing shortcuts on Ctrl/Cmd (+Shift for the alternate form).
+      if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+        const key = event.key.toLowerCase()
+        if (key === 'z') {
+          event.preventDefault()
+          if (event.shiftKey) redo()
+          else undo()
+          return
+        }
+        if (key === 'y') {
+          event.preventDefault()
+          redo()
+          return
+        }
+        if (key === 'c') {
+          event.preventDefault()
+          copySelection()
+          return
+        }
+        if (key === 'v') {
+          event.preventDefault()
+          pasteClipboard()
+          return
+        }
+        if (key === 'd') {
+          event.preventDefault()
+          duplicateSelection()
+          return
+        }
+        if (key === 'g') {
+          event.preventDefault()
+          const next = event.shiftKey
+            ? ungroupElements(elementsRef.current, selectedIds)
+            : groupElements(elementsRef.current, selectedIds)
+          if (next !== elementsRef.current) applyElements(next)
+          return
+        }
+        if (event.code === 'Quote') {
+          event.preventDefault()
+          setSnapEnabled((enabled) => !enabled)
+          return
+        }
+        if (event.code === 'BracketRight' || event.code === 'BracketLeft') {
+          event.preventDefault()
+          const up = event.code === 'BracketRight'
+          const next = event.shiftKey
+            ? up
+              ? bringToFront(elementsRef.current, selectedIds)
+              : sendToBack(elementsRef.current, selectedIds)
+            : up
+              ? moveForward(elementsRef.current, selectedIds)
+              : moveBackward(elementsRef.current, selectedIds)
+          if (next !== elementsRef.current) applyElements(next)
+          return
+        }
+      }
+      if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        event.preventDefault()
+        deleteSelection()
+        return
+      }
+
       if (event.code === 'Space') {
         event.preventDefault()
         dispatchTool({ type: 'space', pressed: true })
         return
       }
       if (event.code === 'Escape') {
+        applySelection([])
         dispatchTool({ type: 'escape' })
         return
       }
@@ -281,13 +564,72 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       }
 
       if (event.button !== 0) return
-      const world = worldPointFromEvent(event)
+      const raw = worldPointFromEvent(event)
+      // Drawing and text placement snap to the grid when snapping is on;
+      // select/pan work in raw coordinates (handles, marquee, hit tests).
+      const world = snapEnabled && (mode === 'draw' || mode === 'text') ? snapPoint(raw) : raw
 
       if (mode === 'text') {
         event.preventDefault()
         openTextEditor(world)
         return
       }
+
+      if (mode === 'select') {
+        const additive = event.shiftKey
+
+        // Resize/rotate handles belong to the single-selected element.
+        if (selectedIds.length === 1) {
+          const element = elementsRef.current.find((el) => el.id === selectedIds[0])
+          if (element) {
+            const box = { x: element.x, y: element.y, w: element.w, h: element.h }
+            const grabbed = handleAt(box, toLocalCoordinates(element, world), camera.zoom)
+            if (grabbed) {
+              const center = { x: element.x + element.w / 2, y: element.y + element.h / 2 }
+              transformRef.current =
+                grabbed === 'rotate'
+                  ? {
+                      kind: 'rotate',
+                      snapshot: element,
+                      center,
+                      startAngle: angleAt(center, world),
+                    }
+                  : {
+                      kind: 'resize',
+                      snapshot: element,
+                      handle: grabbed,
+                      center,
+                      startAngle: 0,
+                    }
+              canvas.setPointerCapture(event.pointerId)
+              return
+            }
+          }
+        }
+
+        const hit = elementAtPoint({ elements: elementsRef.current }, world)
+        if (hit) {
+          const targetIds = expandGroups(elementsRef.current, [hit.id])
+          const nextSelection = selectionAfterElementClick(selectedIds, targetIds, additive)
+          applySelection(nextSelection)
+          if (additive && !nextSelection.includes(hit.id)) return // toggled off: no move
+          moveRef.current = {
+            origin: world,
+            snapshot: elementsRef.current,
+            ids: nextSelection,
+            moved: false,
+            collapseTo: targetIds,
+            collapse: !additive,
+          }
+          canvas.setPointerCapture(event.pointerId)
+          return
+        }
+        applySelection(selectionAfterEmptyClick(selectedIds, additive))
+        marqueeRef.current = { origin: world, additive }
+        canvas.setPointerCapture(event.pointerId)
+        return
+      }
+
       if (mode !== 'draw') return
 
       const tool = toolState.active
@@ -309,10 +651,42 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         setCamera((current) => panBy(current, dx, dy))
         return
       }
+
+      const world = worldPointFromEvent(event)
+
+      const transform = transformRef.current
+      if (transform) {
+        const next = computeTransformed(transform, world)
+        const updated = resolveBindings(
+          elementsRef.current.map((element) =>
+            element.id === transform.snapshot.id ? next : element,
+          ),
+        )
+        elementsRef.current = updated
+        setElements(updated)
+        return
+      }
+
+      const move = moveRef.current
+      if (move) {
+        const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
+        if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
+        if (move.moved) {
+          const next = resolveBindings(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
+          elementsRef.current = next
+          setElements(next)
+        }
+        return
+      }
+
+      if (marqueeRef.current) {
+        setMarquee(normalizeBox(marqueeRef.current.origin, world))
+        return
+      }
+
       if (!drawingRef.current) return
-      setDraft(
-        updateDraft(draftRef.current, worldPointFromEvent(event), draftOriginRef.current),
-      )
+      const drawPoint = snapEnabled ? snapPoint(world) : world
+      setDraft(updateDraft(draftRef.current, drawPoint, draftOriginRef.current))
     }
 
     const onPointerUp = (event: PointerEvent) => {
@@ -322,6 +696,56 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
           canvas.releasePointerCapture(event.pointerId)
         }
         canvas.style.cursor = cursorFor(toolState)
+        return
+      }
+
+      const world = worldPointFromEvent(event)
+
+      const transform = transformRef.current
+      if (transform) {
+        transformRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        const next = computeTransformed(transform, world)
+        applyElements(
+          elementsRef.current.map((element) =>
+            element.id === transform.snapshot.id ? next : element,
+          ),
+        )
+        return
+      }
+
+      const move = moveRef.current
+      if (move) {
+        moveRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        if (move.moved) {
+          applyElements(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
+        } else if (move.collapse) {
+          applySelection(move.collapseTo)
+        }
+        return
+      }
+
+      const marqueeDrag = marqueeRef.current
+      if (marqueeDrag) {
+        marqueeRef.current = null
+        if (canvas.hasPointerCapture(event.pointerId)) {
+          canvas.releasePointerCapture(event.pointerId)
+        }
+        setMarquee(null)
+        const box = normalizeBox(marqueeDrag.origin, world)
+        const picked =
+          box.w >= MIN_MARQUEE || box.h >= MIN_MARQUEE
+            ? expandGroups(elementsRef.current, idsInBox(elementsRef.current, box))
+            : []
+        applySelection(
+          marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked,
+        )
+        return
       }
 
       if (!drawingRef.current) return
@@ -353,9 +777,25 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerUp)
     }
-    // `camera`/`toolState` are dependencies so world-point conversion and
-    // input modes never go stale; element/draft state is reached via refs.
-  }, [camera, toolState, onElementsChange, openTextEditor])
+    // `camera`/`toolState`/`selectedIds` are dependencies so world-point
+    // conversion, input modes and selection rules never go stale;
+    // element/draft state is reached via refs.
+  }, [camera, toolState, selectedIds, snapEnabled, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
+
+  /** Apply a style patch to the current selection (style panel). */
+  const patchStyle = (patch: Partial<Style>) => {
+    const next = applyStylePatch(elementsRef.current, selectedIds, patch)
+    if (next === elementsRef.current) return
+    elementsRef.current = next
+    setElements(next)
+    onElementsChange?.(next)
+    // Slider drags coalesce into a single undo step.
+    recordHistory(next, { coalesceKey: 'style' })
+  }
+
+  const selectedElements = selectedIds.length
+    ? elements.filter((element) => selectedIds.includes(element.id))
+    : []
 
   return (
     <div className="canvas-container">
@@ -364,6 +804,16 @@ export default function Canvas({ scene = demoScene, onElementsChange }: CanvasPr
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}
       />
+      <FileBar
+        elements={elements}
+        onImport={(next) => {
+          // A whole-document replacement: drop the selection with it.
+          applyElements(next)
+          setSelectedIds([])
+          setMarquee(null)
+        }}
+      />
+      <StylePanel elements={selectedElements} onPatch={patchStyle} />
       {editing && (
         <textarea
           data-testid="inline-editor"

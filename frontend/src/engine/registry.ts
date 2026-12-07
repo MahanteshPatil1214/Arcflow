@@ -32,7 +32,7 @@ export function clearRegisteredShapes(): void {
 }
 
 /** Convert a world point to the element's unrotated local coordinates. */
-function toLocalCoordinates(element: Element, point: Point): Point {
+export function toLocalCoordinates(element: Element, point: Point): Point {
   if (!element.rotation) return point
 
   const cx = element.x + element.w / 2
