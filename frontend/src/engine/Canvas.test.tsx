@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Canvas from './Canvas'
 import {
   createDefaultStyle,
@@ -1128,5 +1128,133 @@ describe('Canvas clipboard, grouping, z-order and snap', () => {
     drag(canvas, 30, 35, 41, 46)
     const moved = lastElements(onElementsChange).find((el) => el.id === drawn?.id)
     expect(moved).toMatchObject({ x: 20, y: 30 })
+  })
+})
+
+describe('Canvas export and import', () => {
+  beforeEach(stubCanvas)
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    const urlCompat = URL as unknown as Record<string, unknown>
+    delete urlCompat.createObjectURL
+    delete urlCompat.revokeObjectURL
+  })
+
+  /** Capture download blobs and the anchors they were attached to. */
+  function captureDownloads() {
+    const blobs: Blob[] = []
+    const anchors: HTMLAnchorElement[] = []
+    const createElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => {
+      const element = createElement(tag)
+      if (tag === 'a') anchors.push(element as HTMLAnchorElement)
+      return element
+    }) as typeof document.createElement)
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: (blob: Blob) => {
+        blobs.push(blob)
+        return `blob:${blobs.length}`
+      },
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    return { blobs, anchors }
+  }
+
+  function renderWithScene() {
+    const onElementsChange = vi.fn()
+    render(
+      <Canvas
+        scene={{
+          elements: [
+            {
+              id: 'r1',
+              type: 'rectangle',
+              x: 10,
+              y: 20,
+              w: 100,
+              h: 50,
+              rotation: 0,
+              style: createDefaultStyle(),
+            },
+          ],
+        }}
+        onElementsChange={onElementsChange}
+      />,
+    )
+    return { onElementsChange }
+  }
+
+  it('exports the scene as JSON', async () => {
+    renderWithScene()
+    const { blobs, anchors } = captureDownloads()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export JSON' }))
+
+    expect(blobs).toHaveLength(1)
+    expect(anchors[0].download).toBe('scene.json')
+    const parsed = JSON.parse(await blobs[0].text()) as Element[]
+    expect(parsed).toHaveLength(1)
+    expect(parsed[0]).toMatchObject({ id: 'r1', type: 'rectangle' })
+  })
+
+  it('exports the scene as SVG', async () => {
+    renderWithScene()
+    const { blobs, anchors } = captureDownloads()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export SVG' }))
+
+    expect(anchors[0].download).toBe('scene.svg')
+    const svg = await blobs[0].text()
+    expect(svg).toContain('<svg xmlns=')
+    expect(svg).toContain('<rect x="10" y="20"')
+  })
+
+  it('reports an error when PNG export is unavailable', () => {
+    renderWithScene() // stubbed context: exportPNG throws
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export PNG' }))
+
+    expect(screen.getByRole('alert').textContent).toContain('no 2D canvas context')
+  })
+
+  it('imports a JSON file, replacing the scene', async () => {
+    const { onElementsChange } = renderWithScene()
+    const json = JSON.stringify([
+      {
+        id: 'x1',
+        type: 'ellipse',
+        x: 5,
+        y: 6,
+        w: 7,
+        h: 8,
+        rotation: 0,
+        style: createDefaultStyle(),
+      },
+    ])
+    const file = new File([json], 'scene.json', { type: 'application/json' })
+
+    fireEvent.change(screen.getByTestId('import-input'), { target: { files: [file] } })
+
+    await waitFor(() => expect(onElementsChange).toHaveBeenCalled())
+    expect(committedElements(onElementsChange)).toHaveLength(1)
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      id: 'x1',
+      type: 'ellipse',
+      x: 5,
+      y: 6,
+    })
+  })
+
+  it('surfaces an error for an invalid JSON file', async () => {
+    renderWithScene()
+    const file = new File(['not json'], 'broken.json', { type: 'application/json' })
+
+    fireEvent.change(screen.getByTestId('import-input'), { target: { files: [file] } })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Invalid JSON')
   })
 })

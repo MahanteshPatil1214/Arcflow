@@ -2,7 +2,7 @@ import type { Camera } from './camera'
 import { drawGrid } from './grid'
 import { drawElement } from './registry'
 import { handlePoints, HANDLE_SIZE } from '../tools/transform'
-import type { Scene } from './types'
+import type { Element, Scene } from './types'
 
 /** Selection highlights drawn on top of the elements (world space). */
 export interface RenderOverlay {
@@ -43,7 +43,17 @@ export function render(
   const scale = camera.zoom * dpr
   ctx.setTransform(scale, 0, 0, scale, camera.x * dpr, camera.y * dpr)
 
-  for (const element of scene.elements) {
+  drawElements(ctx, scene.elements)
+
+  drawOverlay(ctx, scene, camera, overlay)
+}
+
+/**
+ * Draw the scene's elements in world coordinates (no grid, no overlay).
+ * Shared by the frame renderer and the PNG exporter.
+ */
+export function drawElements(ctx: CanvasRenderingContext2D, elements: readonly Element[]): void {
+  for (const element of elements) {
     ctx.save()
     ctx.globalAlpha = element.style.opacity
     if (element.rotation) {
@@ -56,8 +66,6 @@ export function render(
     drawElement(ctx, element)
     ctx.restore()
   }
-
-  drawOverlay(ctx, scene, camera, overlay)
 }
 
 /** Focus outlines for the selection and the in-progress marquee. */

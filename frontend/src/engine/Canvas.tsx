@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
+import FileBar from '../tools/FileBar'
 import Toolbar from '../tools/Toolbar'
 import StylePanel from '../tools/StylePanel'
 import { applyStylePatch } from '../tools/style'
@@ -802,6 +803,15 @@ export default function Canvas({
       <Toolbar
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}
+      />
+      <FileBar
+        elements={elements}
+        onImport={(next) => {
+          // A whole-document replacement: drop the selection with it.
+          applyElements(next)
+          setSelectedIds([])
+          setMarquee(null)
+        }}
       />
       <StylePanel elements={selectedElements} onPatch={patchStyle} />
       {editing && (

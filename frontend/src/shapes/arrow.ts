@@ -20,6 +20,30 @@ export function createArrow(from: Point, to: Point): ArrowElement {
   }
 }
 
+/**
+ * The three arrowhead points: left barb, tip, right barb.
+ * Shared by the canvas draw pass and the SVG export.
+ */
+export function arrowHeadPoints(
+  from: Point,
+  to: Point,
+  strokeWidth: number,
+): [Point, Point, Point] {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x)
+  const headLength = 10 + strokeWidth * 2
+  return [
+    {
+      x: to.x - headLength * Math.cos(angle - HEAD_ANGLE),
+      y: to.y - headLength * Math.sin(angle - HEAD_ANGLE),
+    },
+    { x: to.x, y: to.y },
+    {
+      x: to.x - headLength * Math.cos(angle + HEAD_ANGLE),
+      y: to.y - headLength * Math.sin(angle + HEAD_ANGLE),
+    },
+  ]
+}
+
 export const arrow: ShapeHandlers<ArrowElement> = {
   draw(ctx, element) {
     const { from, to, style } = element
@@ -27,18 +51,11 @@ export const arrow: ShapeHandlers<ArrowElement> = {
 
     drawSegment(ctx, from, to)
 
-    const angle = Math.atan2(to.y - from.y, to.x - from.x)
-    const headLength = 10 + style.strokeWidth * 2
+    const [leftBarb, tip, rightBarb] = arrowHeadPoints(from, to, style.strokeWidth)
     ctx.beginPath()
-    ctx.moveTo(
-      to.x - headLength * Math.cos(angle - HEAD_ANGLE),
-      to.y - headLength * Math.sin(angle - HEAD_ANGLE),
-    )
-    ctx.lineTo(to.x, to.y)
-    ctx.lineTo(
-      to.x - headLength * Math.cos(angle + HEAD_ANGLE),
-      to.y - headLength * Math.sin(angle + HEAD_ANGLE),
-    )
+    ctx.moveTo(leftBarb.x, leftBarb.y)
+    ctx.lineTo(tip.x, tip.y)
+    ctx.lineTo(rightBarb.x, rightBarb.y)
     ctx.stroke()
   },
 

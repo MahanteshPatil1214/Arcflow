@@ -98,6 +98,8 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 | Group / Ungroup | **Ctrl/Cmd** + **G** / **Ctrl/Cmd** + **Shift** + **G** — clicking a member selects the whole group |
 | Z-order | **Ctrl/Cmd** + **]** / **[** moves a layer up/down; add **Shift** for front/back |
 | Snap to grid | **Ctrl/Cmd** + **'** toggles 10-unit snapping for drawing and moves |
+| Export | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene |
+| Import | **Import JSON** in the file bar replaces the scene with a previously exported JSON file |
 
 ## License
 
