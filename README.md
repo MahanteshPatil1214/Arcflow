@@ -115,6 +115,7 @@ set.
 |---|---|
 | Browse | Symbols are grouped into sections by category |
 | Search | Type in the sidebar's search box — matches names, tags and categories |
+| General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
 | Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
 
 ## License

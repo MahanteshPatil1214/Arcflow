@@ -56,10 +56,10 @@ an entry here.
 
 ## Third-party sets (Phase 3.6)
 
-| Set | Source | License |
-|---|---|---|
-| Lucide | <https://lucide.dev> (npm `lucide-static` / Iconify `lucide` set) | ISC License |
-| Iconify | <https://iconify.design> (aggregates community sets; each set carries its own license, exposed by the API in `license` fields) | Varies per set — recorded when the integration lands |
+| Set | Source | License | Status |
+|---|---|---|---|
+| Lucide | <https://lucide.dev> (npm `lucide`) | ISC License | Integrated in Phase 3.6: the icon data is loaded as a lazy chunk on first search and every icon becomes a `lucide/*` catalog symbol. `lucide` is listed in `frontend/package.json`; its ISC license text ships in `node_modules/lucide/LICENSE` and the package header. |
+| Iconify | <https://iconify.design> (aggregates community sets; each set carries its own license, exposed by the API in `license` fields) | Varies per set | Not integrated — Lucide was the chosen provider for Phase 3.6 |
 
 ## Trademark notes
 

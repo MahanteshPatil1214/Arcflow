@@ -54,7 +54,7 @@ describe('SymbolSidebar', () => {
     expect(screen.getByText('S3 Bucket')).toBeTruthy()
   })
 
-  it('filters by name, tag or category as you type', () => {
+  it('filters by name, tag or category as you type', async () => {
     render(<SymbolSidebar sets={sets} />)
     const search = screen.getByLabelText('Search symbols')
 
@@ -66,11 +66,14 @@ describe('SymbolSidebar', () => {
     fireEvent.change(search, { target: { value: 'cloud' } }) // the category itself
     expect(screen.getByText('S3 Bucket')).toBeTruthy()
 
+    // No catalog hit: the lazy icon search kicks off first ("Loading
+    // icons..."), then settles on the empty message.
     fireEvent.change(search, { target: { value: 'nothing here' } })
-    expect(screen.getByText('No symbols match')).toBeTruthy()
+    expect(await screen.findByText('No symbols match')).toBeTruthy()
 
     fireEvent.change(search, { target: { value: '' } })
     expect(screen.getByText('Process')).toBeTruthy()
+    expect(screen.queryByText('No symbols match')).toBeNull()
     expect(screen.getByText('S3 Bucket')).toBeTruthy()
   })
 
@@ -103,5 +106,21 @@ describe('SymbolSidebar', () => {
     expect(basics?.textContent).toContain('Note')
     // The larger sets are registered alongside it.
     expect(screen.getByRole('heading', { name: 'Flowchart' })).toBeTruthy()
+  })
+
+  it('searches the general Lucide icons lazily', async () => {
+    render(<SymbolSidebar sets={sets} />)
+
+    fireEvent.change(screen.getByLabelText('Search symbols'), {
+      target: { value: 'git branch' },
+    })
+
+    // The icon chunk loads on first search, then an Icons section appears.
+    const heading = await screen.findByRole('heading', { name: 'Icons' })
+    const section = heading.closest('section')
+    expect(section?.textContent).toContain('Git Branch')
+
+    // Catalog results are unaffected by the icon hits.
+    expect(screen.queryByText('Decision')).toBeNull()
   })
 })

@@ -7,6 +7,7 @@ import { er } from './er'
 import { flowchart } from './flowchart'
 import { gcp } from './gcp'
 import { kubernetes } from './kubernetes'
+import { loadedLucideIcons } from './lucideIcons'
 import { uml } from './uml'
 
 /**
@@ -81,9 +82,15 @@ export function allSymbols(): SymbolDefinition[] {
   return sets.flatMap((set) => set.symbols)
 }
 
-/** Look a symbol up by its catalog id, or null when it is unknown. */
+/**
+ * Look a symbol up by its catalog id, or null when it is unknown.
+ * The lazily-loaded Lucide icons are consulted once their chunk has
+ * arrived, so drops of general icons resolve too.
+ */
 export function findSymbol(id: string): SymbolDefinition | null {
-  return allSymbols().find((definition) => definition.id === id) ?? null
+  const hit = allSymbols().find((definition) => definition.id === id)
+  if (hit) return hit
+  return loadedLucideIcons()?.symbols.find((definition) => definition.id === id) ?? null
 }
 
 function matches(definition: SymbolDefinition, category: string, query: string): boolean {

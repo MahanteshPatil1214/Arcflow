@@ -9,6 +9,7 @@ import {
   symbolImage,
 } from '../shapes/symbol'
 import { SYMBOL_MIME } from '../symbols/catalog'
+import { loadLucideIcons } from '../symbols/lucideIcons'
 import {
   createDefaultStyle,
   type ArrowElement,
@@ -1479,6 +1480,25 @@ describe('Canvas symbol drag and drop', () => {
       symbolId: 'uml/class',
       x: 200 - SYMBOL_SIZE / 2,
       y: 150 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
+  })
+
+  it('places a lazily-loaded general icon', async () => {
+    await loadLucideIcons() // the chunk the sidebar would fetch on first search
+
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'lucide/arrow-right')
+
+    dropAt(canvas, transfer, 50, 60)
+
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'lucide/arrow-right',
+      x: 50 - SYMBOL_SIZE / 2,
+      y: 60 - SYMBOL_SIZE / 2,
       w: SYMBOL_SIZE,
       h: SYMBOL_SIZE,
     })
