@@ -91,6 +91,9 @@ export function updateDraft(
     }
     case 'text':
       return draft
+    // Symbols are placed from the library, never dragged into existence.
+    case 'symbol':
+      return draft
   }
 }
 
@@ -111,6 +114,8 @@ export function commitDraft(draft: Element | null): Element | null {
     case 'freehand':
       return draft.points.length >= 2 && pathLength(draft.points) >= MIN_DRAG ? draft : null
     case 'text':
+      return draft
+    case 'symbol':
       return draft
   }
 }

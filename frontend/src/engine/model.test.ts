@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { createId } from './id'
 import { createDefaultStyle, ELEMENT_TYPES, type Scene } from './types'
 
-const EXPECTED_TYPES = ['arrow', 'diamond', 'ellipse', 'freehand', 'line', 'rectangle', 'text']
+const EXPECTED_TYPES = [
+  'arrow',
+  'diamond',
+  'ellipse',
+  'freehand',
+  'line',
+  'rectangle',
+  'symbol',
+  'text',
+]
 
 describe('document model', () => {
   it('covers every element type', () => {
@@ -60,6 +69,18 @@ describe('document model', () => {
           rotation: 0,
           style: createDefaultStyle(),
           text: 'Hello',
+        },
+        {
+          id: createId(),
+          type: 'symbol',
+          x: 0,
+          y: 0,
+          w: 80,
+          h: 80,
+          rotation: 0,
+          style: createDefaultStyle(),
+          symbolId: 'flowchart/process',
+          svg: '<svg viewBox="0 0 24 24"><rect width="24" height="24"/></svg>',
         },
       ],
     }

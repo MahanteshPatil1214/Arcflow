@@ -1,6 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Canvas from './Canvas'
+import {
+  SYMBOL_SIZE,
+  clearSymbolImages,
+  createSymbol,
+  setSymbolLoadListener,
+  symbolImage,
+} from '../shapes/symbol'
+import { SYMBOL_MIME } from '../symbols/catalog'
+import { loadLucideIcons } from '../symbols/lucideIcons'
 import {
   createDefaultStyle,
   type ArrowElement,
@@ -1256,5 +1265,242 @@ describe('Canvas export and import', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Invalid JSON')
+  })
+})
+
+describe('Canvas symbol rendering', () => {
+  const definition = {
+    id: 'flowchart/process',
+    name: 'Process',
+    category: 'Flowchart',
+    tags: ['step'],
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/></svg>',
+  }
+
+  const originalContext = Object.getOwnPropertyDescriptor(
+    HTMLCanvasElement.prototype,
+    'getContext',
+  )
+  const originalObserver = (window as unknown as { ResizeObserver?: unknown }).ResizeObserver
+
+  /** jsdom has no ResizeObserver; report a fixed viewport once observed. */
+  class MockResizeObserver {
+    private readonly callback: ResizeObserverCallback
+
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback
+    }
+
+    observe(): void {
+      this.callback(
+        [{ contentRect: { width: 800, height: 600 } }] as unknown as ResizeObserverEntry[],
+        this as unknown as ResizeObserver,
+      )
+    }
+    disconnect(): void {}
+  }
+
+  function mockContext() {
+    return {
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      fillText: vi.fn(),
+      drawImage: vi.fn(),
+      setLineDash: vi.fn(),
+      beginPath: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      globalAlpha: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+    } as unknown as CanvasRenderingContext2D & Record<string, ReturnType<typeof vi.fn>>
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: MockResizeObserver,
+    })
+  })
+
+  afterEach(() => {
+    if (originalContext) {
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', originalContext)
+    }
+    if (originalObserver === undefined) {
+      delete (window as unknown as { ResizeObserver?: unknown }).ResizeObserver
+    } else {
+      Object.defineProperty(window, 'ResizeObserver', {
+        configurable: true,
+        value: originalObserver,
+      })
+    }
+    setSymbolLoadListener(null)
+    clearSymbolImages()
+  })
+
+  it('draws a placed symbol once its image has decoded', () => {
+    const ctx = mockContext()
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: () => ctx,
+    })
+    // Pre-decode the symbol image so the draw path uses drawImage.
+    const image = symbolImage(definition.svg)
+    if (!image) throw new Error('expected a symbol image')
+    Object.defineProperty(image, 'complete', { configurable: true, value: true })
+    Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 64 })
+
+    const element = createSymbol(definition, { x: 30, y: 40 })
+    render(<Canvas scene={{ elements: [element] }} onElementsChange={vi.fn()} />)
+
+    expect(ctx.drawImage).toHaveBeenCalledWith(image, 30, 40, SYMBOL_SIZE, SYMBOL_SIZE)
+  })
+
+  it('falls back to a placeholder while the image is decoding', () => {
+    const ctx = mockContext()
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: () => ctx,
+    })
+
+    render(<Canvas scene={{ elements: [createSymbol(definition, { x: 0, y: 0 })] }} />)
+
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+    expect(ctx.strokeRect).toHaveBeenCalledWith(0, 0, SYMBOL_SIZE, SYMBOL_SIZE)
+  })
+
+  it('repaints when the symbol image finishes loading', async () => {
+    const ctx = mockContext()
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: () => ctx,
+    })
+
+    render(<Canvas scene={{ elements: [createSymbol(definition, { x: 5, y: 5 })] }} />)
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+
+    // Decode completes: the listener registered by the Canvas must repaint.
+    const image = symbolImage(definition.svg)
+    if (!image) throw new Error('expected a symbol image')
+    Object.defineProperty(image, 'complete', { configurable: true, value: true })
+    Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 64 })
+    await act(async () => {
+      image.onload?.(new Event('load'))
+    })
+
+    expect(ctx.drawImage).toHaveBeenCalledWith(image, 5, 5, SYMBOL_SIZE, SYMBOL_SIZE)
+  })
+})
+
+describe('Canvas symbol drag and drop', () => {
+  beforeEach(stubCanvas)
+
+  function dataTransfer() {
+    return {
+      data: {} as Record<string, string>,
+      types: [SYMBOL_MIME],
+      effectAllowed: 'uninitialized' as string,
+      setData(type: string, value: string) {
+        this.data[type] = value
+      },
+      getData(type: string) {
+        return this.data[type] ?? ''
+      },
+    }
+  }
+
+  /**
+   * Dispatch a drop at a screen point. jsdom has no DragEvent constructor,
+   * so fireEvent would lose clientX — a hand-built event is required.
+   */
+  function dropAt(
+    canvas: HTMLElement,
+    transfer: ReturnType<typeof dataTransfer>,
+    clientX: number,
+    clientY: number,
+  ): Event {
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.assign(drop, { clientX, clientY, dataTransfer: transfer })
+    fireEvent(canvas, drop)
+    return drop
+  }
+
+  it('places a symbol centred under the drop point', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'basics/card')
+
+    // dragover must preventDefault before the browser will accept the drop.
+    expect(fireEvent.dragOver(canvas, { dataTransfer: transfer })).toBe(false)
+    expect(dropAt(canvas, transfer, 100, 80).defaultPrevented).toBe(true)
+
+    expect(committedElements(onElementsChange)).toHaveLength(1)
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'basics/card',
+      x: 100 - SYMBOL_SIZE / 2,
+      y: 80 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
+    expect(committedElements(onElementsChange)[0].id).toBeTruthy()
+  })
+
+  it('ignores drops that do not resolve to a catalog symbol', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'nope/missing')
+
+    dropAt(canvas, transfer, 100, 80)
+
+    expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('places a symbol from any registered set', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'uml/class')
+
+    dropAt(canvas, transfer, 200, 150)
+
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'uml/class',
+      x: 200 - SYMBOL_SIZE / 2,
+      y: 150 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
+  })
+
+  it('places a lazily-loaded general icon', async () => {
+    await loadLucideIcons() // the chunk the sidebar would fetch on first search
+
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'lucide/arrow-right')
+
+    dropAt(canvas, transfer, 50, 60)
+
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'lucide/arrow-right',
+      x: 50 - SYMBOL_SIZE / 2,
+      y: 60 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
   })
 })

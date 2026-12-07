@@ -101,6 +101,23 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 | Export | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene |
 | Import | **Import JSON** in the file bar replaces the scene with a previously exported JSON file |
 
+## Symbols (Phase 3)
+
+The left sidebar is the symbol library. Available sets: **Flowchart**
+(process, decision, terminator, database, document, ...), **UML** (class,
+object, interface, actor, use case, ...), **ER** (entities, relationships,
+attributes), cloud sections for **AWS**, **Azure**, **Google Cloud**,
+**Kubernetes** and **Docker** (original glyphs — see
+[docs/ICON_LICENSES.md](docs/ICON_LICENSES.md)), plus a small **Basics**
+set.
+
+| Action | Input |
+|---|---|
+| Browse | Symbols are grouped into sections by category |
+| Search | Type in the sidebar's search box — matches names, tags and categories |
+| General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
+| Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

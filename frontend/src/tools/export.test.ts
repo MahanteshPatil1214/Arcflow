@@ -102,6 +102,18 @@ function fullScene(): Element[] {
       ],
       style: createDefaultStyle(),
     },
+    {
+      id: 's1',
+      type: 'symbol',
+      x: 10,
+      y: 60,
+      w: 40,
+      h: 40,
+      rotation: 0,
+      symbolId: 'flowchart/decision',
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/></svg>',
+      style: createDefaultStyle(),
+    },
   ]
 }
 
@@ -222,6 +234,12 @@ describe('import validation', () => {
     )
   })
 
+  it('rejects a symbol without SVG markup', () => {
+    expect(() =>
+      importJSON('[{"type":"symbol","symbolId":"a","x":0,"y":0,"w":1,"h":1}]'),
+    ).toThrow('Element 0: svg must be a string')
+  })
+
   it('fills in defaults for omitted optional fields', () => {
     const [element] = importJSON('[{"type":"rectangle","x":1,"y":2,"w":3,"h":4}]')
     expect(element).toMatchObject({ rotation: 0, style: createDefaultStyle() })
@@ -304,6 +322,12 @@ describe('exportSVG', () => {
     expect(svg).toContain('opacity="0.5"')
     // Elements needing no wrapper are emitted bare.
     expect(svg).toContain('<ellipse cx="160" cy="30"')
+  })
+
+  it('nests symbol SVG markup inside the element box', () => {
+    const svg = exportSVG(fullScene())
+    expect(svg).toContain('<svg x="10" y="60" width="40" height="40"')
+    expect(svg).toContain('viewBox="0 0 24 24"')
   })
 
   const entity = (name: string) => String.fromCharCode(38) + name + ';'

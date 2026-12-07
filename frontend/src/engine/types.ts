@@ -14,6 +14,7 @@ export const ELEMENT_TYPES = [
   'arrow',
   'freehand',
   'text',
+  'symbol',
 ] as const
 
 export type ElementType = (typeof ELEMENT_TYPES)[number]
@@ -93,6 +94,14 @@ export interface TextElement extends BaseElement {
   type: 'text'
 }
 
+export interface SymbolElement extends BaseElement {
+  type: 'symbol'
+  /** Catalog id of the placed symbol (see `SymbolDefinition`). */
+  symbolId: string
+  /** The catalog entry's SVG markup, snapshotted so the scene is self-contained. */
+  svg: string
+}
+
 export type BoxElement = RectangleElement | EllipseElement | DiamondElement
 
 export type Element =
@@ -103,6 +112,7 @@ export type Element =
   | ArrowElement
   | FreehandElement
   | TextElement
+  | SymbolElement
 
 /** The element interface matching a specific `type` literal. */
 export type ElementOfType<T extends ElementType> = Extract<Element, { type: T }>
@@ -110,6 +120,25 @@ export type ElementOfType<T extends ElementType> = Extract<Element, { type: T }>
 /** The saved document: a plain JSON list of elements. */
 export interface Scene {
   elements: Element[]
+}
+
+/**
+ * Symbol library entry: standalone SVG markup plus search metadata.
+ *
+ * The `svg` value is a complete `<svg>…</svg>` document whose viewBox is
+ * square (e.g. `0 0 24 24`), so a placed symbol always scales evenly.
+ */
+export interface SymbolDefinition {
+  /** Stable id, e.g. `"flowchart/process"`. */
+  id: string
+  /** Display name shown in the library sidebar. */
+  name: string
+  /** Library section, e.g. `"Flowchart"` or `"AWS"`. */
+  category: string
+  /** Extra search terms beyond the name. */
+  tags: string[]
+  /** Complete SVG markup for the symbol. */
+  svg: string
 }
 
 /** Fresh style object — always create a new one per element. */
