@@ -101,6 +101,16 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 | Export | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene |
 | Import | **Import JSON** in the file bar replaces the scene with a previously exported JSON file |
 
+## Symbols (Phase 3)
+
+The left sidebar is the symbol library:
+
+| Action | Input |
+|---|---|
+| Browse | Symbols are grouped into sections by category |
+| Search | Type in the sidebar's search box — matches names, tags and categories |
+| Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
-import { setSymbolLoadListener } from '../shapes/symbol'
+import { setSymbolLoadListener, SYMBOL_SIZE, createSymbol } from '../shapes/symbol'
+import SymbolSidebar from '../symbols/SymbolSidebar'
+import { SYMBOL_MIME, findSymbol } from '../symbols/catalog'
 import FileBar from '../tools/FileBar'
 import Toolbar from '../tools/Toolbar'
 import StylePanel from '../tools/StylePanel'
@@ -810,7 +812,37 @@ export default function Canvas({
 
   return (
     <div className="canvas-container">
-      <canvas ref={canvasRef} data-testid="canvas" />
+      <canvas
+        ref={canvasRef}
+        data-testid="canvas"
+        onDragOver={(event) => {
+          const types = event.dataTransfer?.types
+          if (types?.includes(SYMBOL_MIME) || types?.includes('text/plain')) {
+            event.preventDefault()
+          }
+        }}
+        onDrop={(event) => {
+          const transfer = event.dataTransfer
+          if (!transfer) return
+          const id = transfer.getData(SYMBOL_MIME) || transfer.getData('text/plain')
+          const definition = findSymbol(id)
+          if (!definition) return
+          event.preventDefault()
+
+          // Centre the symbol under the pointer, in world coordinates.
+          const rect = event.currentTarget.getBoundingClientRect()
+          const world = screenToWorld(
+            { x: event.clientX - rect.left, y: event.clientY - rect.top },
+            camera,
+          )
+          const placed = createSymbol(definition, {
+            x: world.x - SYMBOL_SIZE / 2,
+            y: world.y - SYMBOL_SIZE / 2,
+          })
+          applyElements([...elementsRef.current, placed])
+          setSelectedIds([placed.id])
+        }}
+      />
       <Toolbar
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}
@@ -824,6 +856,7 @@ export default function Canvas({
           setMarquee(null)
         }}
       />
+      <SymbolSidebar />
       <StylePanel elements={selectedElements} onPatch={patchStyle} />
       {editing && (
         <textarea

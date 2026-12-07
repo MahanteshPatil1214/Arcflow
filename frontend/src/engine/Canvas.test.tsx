@@ -8,6 +8,7 @@ import {
   setSymbolLoadListener,
   symbolImage,
 } from '../shapes/symbol'
+import { SYMBOL_MIME } from '../symbols/catalog'
 import {
   createDefaultStyle,
   type ArrowElement,
@@ -1399,5 +1400,60 @@ describe('Canvas symbol rendering', () => {
     })
 
     expect(ctx.drawImage).toHaveBeenCalledWith(image, 5, 5, SYMBOL_SIZE, SYMBOL_SIZE)
+  })
+})
+
+describe('Canvas symbol drag and drop', () => {
+  beforeEach(stubCanvas)
+
+  function dataTransfer() {
+    return {
+      data: {} as Record<string, string>,
+      types: [SYMBOL_MIME],
+      effectAllowed: 'uninitialized' as string,
+      setData(type: string, value: string) {
+        this.data[type] = value
+      },
+      getData(type: string) {
+        return this.data[type] ?? ''
+      },
+    }
+  }
+
+  it('places a symbol centred under the drop point', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'basics/card')
+
+    // dragover must preventDefault before the browser will accept the drop.
+    expect(fireEvent.dragOver(canvas, { dataTransfer: transfer })).toBe(false)
+
+    // jsdom has no DragEvent constructor, so fireEvent would lose clientX:
+    // dispatch a hand-built event instead.
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.assign(drop, { clientX: 100, clientY: 80, dataTransfer: transfer })
+    fireEvent(canvas, drop)
+    expect(drop.defaultPrevented).toBe(true)
+
+    expect(committedElements(onElementsChange)).toHaveLength(1)
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'basics/card',
+      x: 100 - SYMBOL_SIZE / 2,
+      y: 80 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
+    expect(committedElements(onElementsChange)[0].id).toBeTruthy()
+  })
+
+  it('ignores drops that do not resolve to a catalog symbol', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'nope/missing')
+
+    fireEvent.drop(canvas, { dataTransfer: transfer, clientX: 100, clientY: 80 })
+
+    expect(onElementsChange).not.toHaveBeenCalled()
   })
 })
