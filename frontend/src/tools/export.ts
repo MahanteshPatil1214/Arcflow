@@ -212,6 +212,11 @@ function parseElement(value: unknown, index: number): Element {
       return { ...base, type: 'diamond' }
     case 'text':
       return { ...base, type: 'text' }
+    case 'symbol': {
+      const symbolId = requireString(raw.symbolId, at('symbolId'))
+      const svg = requireString(raw.svg, at('svg'))
+      return { ...base, type: 'symbol', symbolId, svg }
+    }
     default:
       throw new Error(at(`unknown type "${String(raw.type)}"`))
   }
@@ -291,6 +296,15 @@ function textBlockSVG(
   )
 }
 
+/** Nest a standalone `<svg>` document inside the element's bounding box. */
+function nestSVG(svg: string, box: { x: number; y: number; w: number; h: number }): string {
+  const attrs =
+    ` x="${fmt(box.x)}" y="${fmt(box.y)}"` +
+    ` width="${fmt(box.w)}" height="${fmt(box.h)}"`
+  // The stored markup has a square viewBox, so width/height scale it evenly.
+  return svg.replace(/<svg\b/, (tag) => tag + attrs)
+}
+
 /** The unrotated SVG markup for one element (no wrapper group). */
 function elementBodySVG(element: Element): string {
   const { style } = element
@@ -347,6 +361,9 @@ function elementBodySVG(element: Element): string {
     }
     case 'text':
       body = textBlockSVG(element.text ?? '', element, style, 'top')
+      break
+    case 'symbol':
+      body = nestSVG(element.svg, element)
       break
   }
 

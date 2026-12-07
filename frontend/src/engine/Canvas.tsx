@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
+import { setSymbolLoadListener } from '../shapes/symbol'
 import FileBar from '../tools/FileBar'
 import Toolbar from '../tools/Toolbar'
 import StylePanel from '../tools/StylePanel'
@@ -183,6 +184,16 @@ export default function Canvas({
   const [marquee, setMarquee] = useState<Box | null>(null)
   /** Snap-to-grid (Ctrl/Cmd+'), off by default. */
   const [snapEnabled, setSnapEnabled] = useState(false)
+  /**
+   * Bumped when a symbol image finishes decoding so the frame repaints
+   * (symbol images load asynchronously, outside React's render cycle).
+   */
+  const [symbolTick, setSymbolTick] = useState(0)
+
+  useEffect(() => {
+    setSymbolLoadListener(() => setSymbolTick((tick) => tick + 1))
+    return () => setSymbolLoadListener(null)
+  }, [])
 
   const closeEditing = () => {
     editingRef.current = null
@@ -297,7 +308,7 @@ export default function Canvas({
           }
         : null,
     })
-  }, [camera, size, elements, draft, selectedIds, marquee])
+  }, [camera, size, elements, draft, selectedIds, marquee, symbolTick])
 
   // Cursor for the active tool (pan drags override it with 'grabbing').
   useEffect(() => {
