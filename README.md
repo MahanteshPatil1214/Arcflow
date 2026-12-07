@@ -125,6 +125,21 @@ set.
 | General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
 | Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
 
+## Accounts and projects (Phase 4)
+
+Sign in or create an account at `/login` / `/register`; the dashboard at
+`/projects` manages your diagrams, and opening one loads the editor at
+`/projects/<id>`.
+
+| Action | How |
+|---|---|
+| Register / sign in | `/register` / `/login` (the editor's **Sign in** chip links there) |
+| Create a project | Type a name in the dashboard and press **New project** |
+| Open a project | Click its name on the dashboard |
+| Rename a project | **Rename** → edit inline → **Save** |
+| Delete a project | **Delete**, then **Confirm delete** (two-step, no dialog) |
+| Sign out | The account chip in the top-right corner |
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -20,8 +20,15 @@ Vite + React + TypeScript UI and HTML Canvas 2D engine.
   surfaced as `ApiError` with the backend's `detail` message.
 - `src/auth/` — `AuthProvider` restores the session from the stored JWT on
   load (`GET /auth/me`) and exposes `signIn` / `signUp` / `signOut`.
-- `src/pages/LoginPage.tsx`, `src/pages/RegisterPage.tsx` — the auth screens
-  at `/login` and `/register`; the editor lives at `/`.
+- `src/pages/LoginPage.tsx`, `src/pages/RegisterPage.tsx` — the auth screens.
+- `src/pages/DashboardPage.tsx` — `/projects`: list, create, inline rename and
+  two-step delete.
+- `src/pages/EditorPage.tsx` — `/projects/:id`: loads the project and opens
+  the canvas; `src/auth/RequireAuth.tsx` guards both routes (signed-out
+  visitors are redirected to `/login`).
+
+Routes: `/login`, `/register`, `/` (redirects to `/projects`), `/projects`
+(dashboard) and `/projects/:id` (editor).
 
 The API origin defaults to `http://localhost:8001`; override it with
 `VITE_API_URL` (e.g. in `frontend/.env.local`).

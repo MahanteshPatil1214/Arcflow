@@ -396,3 +396,217 @@ body {
 .account-action:hover {
   background: #f8fafc;
 }
+
+/* --- Project dashboard --- */
+
+.dashboard {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #f8fafc;
+  padding: 32px 24px;
+}
+
+.dashboard-header {
+  max-width: 720px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-header h1 {
+  margin: 0;
+  font-size: 22px;
+  color: #0f172a;
+}
+
+.dashboard-create {
+  max-width: 720px;
+  margin: 0 auto 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.dashboard-create input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  color: #0f172a;
+  background: #fff;
+}
+
+.dashboard-create button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dashboard-create button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.dashboard-create button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dashboard-error {
+  max-width: 720px;
+  margin: 0 auto 16px;
+  padding: 8px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.dashboard-status {
+  max-width: 720px;
+  margin: 0 auto;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.project-list {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.project-name {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.project-name:hover {
+  text-decoration: underline;
+}
+
+.project-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.project-actions button,
+.project-rename button {
+  padding: 5px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.project-actions button:hover {
+  background: #f8fafc;
+}
+
+.project-delete.armed {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.project-rename {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.project-rename input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+/* --- Editor chrome and shared route states --- */
+
+.route-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.editor-state {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f8fafc;
+  font-size: 14px;
+}
+
+.editor-state a {
+  color: #2563eb;
+}
+
+.editor-header {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 340px);
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.editor-header a {
+  color: #2563eb;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.editor-header h1 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
