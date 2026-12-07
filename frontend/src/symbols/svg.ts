@@ -66,3 +66,25 @@ export function define(
     svg: svg(body),
   }
 }
+
+/**
+ * A colour scheme for one set: the cloud/architecture sets use their own
+ * fill and stroke colours on the shared grid, so every glyph of a vendor
+ * section reads as one family.
+ */
+export function palette(fill: string, line: string) {
+  const attrs = `fill="${fill}" stroke="${line}" stroke-width="${STROKE}" stroke-linejoin="round"`
+  const stroke = `fill="none" stroke="${line}" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"`
+  return {
+    attrs,
+    stroke,
+    rect: (x: number, y: number, w: number, h: number, rx = 0) => rect(x, y, w, h, rx, attrs),
+    polygon: (points: string) => polygon(points, attrs),
+    ellipse: (cx: number, cy: number, rx: number, ry: number) => ellipse(cx, cy, rx, ry, attrs),
+    circle: (cx: number, cy: number, r: number) => circle(cx, cy, r, attrs),
+    /** Line-only path (limbs, borders, connectors). */
+    path: (d: string) => path(d, stroke),
+    /** Path that carries the fill (solid bodies). */
+    solid: (d: string) => path(d, attrs),
+  }
+}

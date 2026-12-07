@@ -105,8 +105,11 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 
 The left sidebar is the symbol library. Available sets: **Flowchart**
 (process, decision, terminator, database, document, ...), **UML** (class,
-object, interface, actor, use case, ...) and **ER** (entities,
-relationships, attributes), plus a small **Basics** set.
+object, interface, actor, use case, ...), **ER** (entities, relationships,
+attributes), cloud sections for **AWS**, **Azure**, **Google Cloud**,
+**Kubernetes** and **Docker** (original glyphs — see
+[docs/ICON_LICENSES.md](docs/ICON_LICENSES.md)), plus a small **Basics**
+set.
 
 | Action | Input |
 |---|---|

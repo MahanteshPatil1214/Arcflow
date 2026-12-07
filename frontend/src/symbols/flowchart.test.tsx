@@ -37,9 +37,9 @@ describe('flowchart set', () => {
   it('is reachable through search', () => {
     render(<SymbolSidebar />)
 
-    fireEvent.change(screen.getByLabelText('Search symbols'), { target: { value: 'db' } })
+    fireEvent.change(screen.getByLabelText('Search symbols'), { target: { value: 'hexagon' } })
 
-    expect(screen.getByText('Database')).toBeTruthy()
-    expect(screen.queryByText('Preparation')).toBeNull()
+    expect(screen.getByText('Preparation')).toBeTruthy()
+    expect(screen.queryByText('Database')).toBeNull()
   })
 })

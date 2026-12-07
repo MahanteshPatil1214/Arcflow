@@ -1,5 +1,5 @@
 import { expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, within } from '@testing-library/react'
 import type { SymbolSet } from './catalog'
 import SymbolSidebar from './SymbolSidebar'
 
@@ -31,9 +31,11 @@ export function expectWellFormedSet(set: SymbolSet, idPrefix: string): void {
 
 /** The set is rendered in the sidebar with one item per symbol. */
 export function expectSetInSidebar(set: SymbolSet): void {
-  render(<SymbolSidebar />)
+  // Query within this render only: several sets may be checked in one test.
+  const { container } = render(<SymbolSidebar />)
+  const scope = within(container)
 
-  const heading = screen.getByRole('heading', { name: set.category })
+  const heading = scope.getByRole('heading', { name: set.category })
   const section = heading.closest('section')
   expect(section).toBeTruthy()
   expect(section?.querySelectorAll('li').length).toBe(set.symbols.length)

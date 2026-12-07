@@ -1,7 +1,12 @@
 import type { DragEvent } from 'react'
 import type { SymbolDefinition } from '../engine/types'
+import { aws } from './aws'
+import { azure } from './azure'
+import { docker } from './docker'
 import { er } from './er'
 import { flowchart } from './flowchart'
+import { gcp } from './gcp'
+import { kubernetes } from './kubernetes'
 import { uml } from './uml'
 
 /**
@@ -64,7 +69,7 @@ const basics: SymbolSet = {
 }
 
 /** Every registered set, in display order. */
-const sets: SymbolSet[] = [flowchart, uml, er, basics]
+const sets: SymbolSet[] = [flowchart, uml, er, aws, azure, gcp, kubernetes, docker, basics]
 
 /** All registered sets. */
 export function symbolSets(): SymbolSet[] {
