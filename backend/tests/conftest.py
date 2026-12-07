@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import Base, get_db
 from app.main import app
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -49,11 +49,12 @@ def url_is_sqlite(url: str) -> bool:
 @pytest.fixture()
 def session(engine: Engine) -> Iterator[Session]:
     """A session on the test database, starting from empty tables."""
-    from sqlalchemy import inspect
-
-    if inspect(engine).has_table("users"):
-        with engine.begin() as connection:
-            connection.execute(text("DELETE FROM users"))
+    present = set(inspect(engine).get_table_names())
+    with engine.begin() as connection:
+        # reversed = children before parents, so FKs never block a delete.
+        for table in reversed(Base.metadata.sorted_tables):
+            if table.name in present:
+                connection.execute(table.delete())
 
     test_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)()
     try:

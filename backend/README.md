@@ -24,6 +24,11 @@ Run these from `backend/`:
 | `POST /auth/register` | Create an account (`email`, `password` ≥ 8 chars, optional `full_name`) → 201 |
 | `POST /auth/login` | Exchange credentials for a bearer token (`401` on bad credentials) |
 | `GET /auth/me` | The authenticated user (`Authorization: Bearer <token>`) |
+| `POST /projects` | Create a project (`name`) → 201 with an empty scene |
+| `GET /projects` | The current user's projects, most recently updated first (no scenes) |
+| `GET /projects/{id}` | One project including its `scene` (owner only, otherwise 404) |
+| `PATCH /projects/{id}` | Update `name` and/or `scene` (owner only) — drives autosave |
+| `DELETE /projects/{id}` | Delete a project (owner only) → 204 |
 
 Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
 (see `.env.example` — a development placeholder is used when unset).

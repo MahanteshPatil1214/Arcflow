@@ -90,6 +90,9 @@ def test_first_migration_runs_on_postgres() -> None:
     finally:
         engine.dispose()
 
-    # Downgrading to base works on PostgreSQL too (and leaves the shared
-    # test database ready for the next run, which re-upgrades).
+    # Downgrading to base works on PostgreSQL too...
     command.downgrade(config, "base")
+
+    # ...but the shared test database must be left migrated: this test runs
+    # in the middle of the session, and later tests hit the same tables.
+    command.upgrade(config, "head")
