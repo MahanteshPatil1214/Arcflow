@@ -103,7 +103,10 @@ Tools can also be switched with the floating toolbar; the active tool is highlig
 
 ## Symbols (Phase 3)
 
-The left sidebar is the symbol library:
+The left sidebar is the symbol library. Available sets: **Flowchart**
+(process, decision, terminator, database, document, ...), **UML** (class,
+object, interface, actor, use case, ...) and **ER** (entities,
+relationships, attributes), plus a small **Basics** set.
 
 | Action | Input |
 |---|---|

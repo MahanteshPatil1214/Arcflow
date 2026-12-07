@@ -1,25 +1,12 @@
 import type { SymbolDefinition } from '../engine/types'
 import type { SymbolSet } from './catalog'
+import { filled, outline, polygon, rect, svg } from './svg'
 
 /**
  * Flowchart symbols (process, decision, terminator, database, document,
  * ...) drawn on a 24x24 grid with a single stroke weight, so the whole
  * set stays visually consistent when scaled to the canvas.
  */
-
-const BODY_FILL = '#f8fafc'
-const LINE = '#475569'
-
-const filled = `fill="${BODY_FILL}" stroke="${LINE}" stroke-width="1.5" stroke-linejoin="round"`
-const outline = `fill="none" stroke="${LINE}" stroke-width="1.5" stroke-linejoin="round"`
-
-const svg = (body: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${body}</svg>`
-
-const rect = (x: number, y: number, w: number, h: number, rx = 0): string =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ${filled}/>`
-
-const polygon = (points: string): string => `<polygon points="${points}" ${filled}/>`
 
 const definition = (
   name: string,

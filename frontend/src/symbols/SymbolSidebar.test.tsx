@@ -97,8 +97,11 @@ describe('SymbolSidebar', () => {
 
   it('falls back to the registered catalog when no sets are given', () => {
     render(<SymbolSidebar />)
-    expect(screen.getByRole('heading', { name: 'Basics' })).toBeTruthy()
-    expect(screen.getByText('Card')).toBeTruthy()
-    expect(screen.getByText('Note')).toBeTruthy()
+    const basics = screen.getByRole('heading', { name: 'Basics' }).closest('section')
+
+    expect(basics?.textContent).toContain('Card')
+    expect(basics?.textContent).toContain('Note')
+    // The larger sets are registered alongside it.
+    expect(screen.getByRole('heading', { name: 'Flowchart' })).toBeTruthy()
   })
 })

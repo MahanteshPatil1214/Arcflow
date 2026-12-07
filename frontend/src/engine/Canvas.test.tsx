@@ -1420,6 +1420,22 @@ describe('Canvas symbol drag and drop', () => {
     }
   }
 
+  /**
+   * Dispatch a drop at a screen point. jsdom has no DragEvent constructor,
+   * so fireEvent would lose clientX — a hand-built event is required.
+   */
+  function dropAt(
+    canvas: HTMLElement,
+    transfer: ReturnType<typeof dataTransfer>,
+    clientX: number,
+    clientY: number,
+  ): Event {
+    const drop = new Event('drop', { bubbles: true, cancelable: true })
+    Object.assign(drop, { clientX, clientY, dataTransfer: transfer })
+    fireEvent(canvas, drop)
+    return drop
+  }
+
   it('places a symbol centred under the drop point', () => {
     const { canvas, onElementsChange } = setup()
     const transfer = dataTransfer()
@@ -1427,13 +1443,7 @@ describe('Canvas symbol drag and drop', () => {
 
     // dragover must preventDefault before the browser will accept the drop.
     expect(fireEvent.dragOver(canvas, { dataTransfer: transfer })).toBe(false)
-
-    // jsdom has no DragEvent constructor, so fireEvent would lose clientX:
-    // dispatch a hand-built event instead.
-    const drop = new Event('drop', { bubbles: true, cancelable: true })
-    Object.assign(drop, { clientX: 100, clientY: 80, dataTransfer: transfer })
-    fireEvent(canvas, drop)
-    expect(drop.defaultPrevented).toBe(true)
+    expect(dropAt(canvas, transfer, 100, 80).defaultPrevented).toBe(true)
 
     expect(committedElements(onElementsChange)).toHaveLength(1)
     expect(committedElements(onElementsChange)[0]).toMatchObject({
@@ -1452,8 +1462,25 @@ describe('Canvas symbol drag and drop', () => {
     const transfer = dataTransfer()
     transfer.setData(SYMBOL_MIME, 'nope/missing')
 
-    fireEvent.drop(canvas, { dataTransfer: transfer, clientX: 100, clientY: 80 })
+    dropAt(canvas, transfer, 100, 80)
 
     expect(onElementsChange).not.toHaveBeenCalled()
+  })
+
+  it('places a symbol from any registered set', () => {
+    const { canvas, onElementsChange } = setup()
+    const transfer = dataTransfer()
+    transfer.setData(SYMBOL_MIME, 'uml/class')
+
+    dropAt(canvas, transfer, 200, 150)
+
+    expect(committedElements(onElementsChange)[0]).toMatchObject({
+      type: 'symbol',
+      symbolId: 'uml/class',
+      x: 200 - SYMBOL_SIZE / 2,
+      y: 150 - SYMBOL_SIZE / 2,
+      w: SYMBOL_SIZE,
+      h: SYMBOL_SIZE,
+    })
   })
 })
