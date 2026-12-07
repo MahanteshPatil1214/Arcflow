@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react'
 import type { SymbolDefinition } from '../engine/types'
+import { flowchart } from './flowchart'
 
 /**
  * Symbol library catalog.
@@ -61,7 +62,7 @@ const basics: SymbolSet = {
 }
 
 /** Every registered set, in display order. */
-const sets: SymbolSet[] = [basics]
+const sets: SymbolSet[] = [flowchart, basics]
 
 /** All registered sets. */
 export function symbolSets(): SymbolSet[] {
