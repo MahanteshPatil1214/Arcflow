@@ -33,6 +33,9 @@ Run these from `backend/`:
 Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
 (see `.env.example` — a development placeholder is used when unset).
 
+CORS: browser origins are listed in `CORS_ORIGINS` (comma-separated or a JSON
+array; defaults to the Vite dev server, `http://localhost:5173`).
+
 ## Database
 
 SQLAlchemy + Alembic against PostgreSQL (via psycopg 3).

@@ -6,8 +6,10 @@ The database URL is composed from the same `POSTGRES_*` variables that
 target (CI, tests, a managed database).
 """
 
+import json
 from urllib.parse import quote
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +40,20 @@ class Settings(BaseSettings):
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "arcflow"
+
+    # Browser origins allowed by CORS (the Vite dev server by default).
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _parse_origins(cls, value: object) -> object:
+        # Accept `a,b` (plain .env line), a JSON array, or an already-parsed list.
+        if isinstance(value, str):
+            text = value.strip()
+            if text.startswith("["):
+                return json.loads(text)
+            return [part.strip() for part in text.split(",") if part.strip()]
+        return value
 
     @property
     def db_url(self) -> str:

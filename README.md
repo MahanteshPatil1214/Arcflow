@@ -57,6 +57,13 @@ cp .env.example .env       # set POSTGRES_PASSWORD first (never committed)
 docker compose up --build   # PostgreSQL + backend
 ```
 
+### Frontend to backend
+
+The frontend talks to the API at `http://localhost:8001` by default (set
+`VITE_API_URL` in `frontend/.env.local` to change it) and signs requests with
+a JWT obtained on the `/login` and `/register` pages. The backend must allow
+the frontend origin via `CORS_ORIGINS` (defaults to the Vite dev server).
+
 ## Development process
 
 The implementation plan lives in [`docs/PLAN.md`](docs/PLAN.md). Work happens on
