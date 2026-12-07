@@ -16,6 +16,18 @@ Run these from `backend/`:
 | `ruff check .`                         | Lint                            |
 | `ruff format .`                        | Format                          |
 
+## API
+
+| Endpoint | Description |
+|---|---|
+| `GET /health` | Liveness probe |
+| `POST /auth/register` | Create an account (`email`, `password` ≥ 8 chars, optional `full_name`) → 201 |
+| `POST /auth/login` | Exchange credentials for a bearer token (`401` on bad credentials) |
+| `GET /auth/me` | The authenticated user (`Authorization: Bearer <token>`) |
+
+Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
+(see `.env.example` — a development placeholder is used when unset).
+
 ## Database
 
 SQLAlchemy + Alembic against PostgreSQL (via psycopg 3).

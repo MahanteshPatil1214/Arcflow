@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine
 
 from alembic import command
@@ -20,6 +21,11 @@ def alembic_config(url: str) -> Config:
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", url)
     return config
+
+
+def head_revision(config: Config) -> str:
+    """The latest revision id in the chain (it grows with every subtask)."""
+    return ScriptDirectory.from_config(config).get_current_head()
 
 
 def table_names(database: Path) -> set[str]:
@@ -38,7 +44,7 @@ def test_first_migration_runs(tmp_path: Path) -> None:
     assert "alembic_version" in table_names(database)
     with sqlite3.connect(database) as connection:
         versions = connection.execute("SELECT version_num FROM alembic_version").fetchall()
-    assert versions == [("0001",)]
+    assert versions == [(head_revision(config),)]
 
     # Downgrading back to base works and leaves no schema behind.
     command.downgrade(config, "base")
@@ -80,8 +86,10 @@ def test_first_migration_runs_on_postgres() -> None:
     try:
         with engine.connect() as connection:
             version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalar()
-        assert version == "0001"
+        assert version == head_revision(config)
     finally:
         engine.dispose()
 
+    # Downgrading to base works on PostgreSQL too (and leaves the shared
+    # test database ready for the next run, which re-upgrades).
     command.downgrade(config, "base")

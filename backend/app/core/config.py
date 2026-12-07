@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     # Databases used by the test suite (set in CI, see ci.yml).
     test_database_url: str | None = None
 
+    # JWT signing. Override SECRET_KEY in any real deployment — the
+    # default below is a development placeholder, never a real secret
+    # (length kept >= 32 bytes so PyJWT accepts it for HS256).
+    secret_key: str = "dev-secret-change-me-please-0123456789abcdef0123456789"
+    access_token_expire_minutes: int = 60 * 24
+    jwt_algorithm: str = "HS256"
+
     postgres_user: str = "arcflow"
     postgres_password: str = "arcflow"
     postgres_host: str = "localhost"
