@@ -26,6 +26,10 @@ Vite + React + TypeScript UI and HTML Canvas 2D engine.
 - `src/pages/EditorPage.tsx` — `/projects/:id`: loads the project and opens
   the canvas; `src/auth/RequireAuth.tsx` guards both routes (signed-out
   visitors are redirected to `/login`).
+- `src/hooks/useAutosave.ts` — debounced autosave behind the editor's save
+  indicator: batches committed element changes, PATCHes the scene after
+  `AUTOSAVE_DELAY_MS` of quiet, keeps changes made during an in-flight save
+  and flushes pending work on unmount.
 
 Routes: `/login`, `/register`, `/` (redirects to `/projects`), `/projects`
 (dashboard) and `/projects/:id` (editor).

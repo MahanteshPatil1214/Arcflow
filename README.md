@@ -140,6 +140,12 @@ Sign in or create an account at `/login` / `/register`; the dashboard at
 | Delete a project | **Delete**, then **Confirm delete** (two-step, no dialog) |
 | Sign out | The account chip in the top-right corner |
 
+The editor **autosaves**: committed changes are written to the server about a
+second after the last edit (and flushed if you leave the page), so reloading
+always shows your latest saved work. The header indicator reports the state:
+*Unsaved changes* → *Saving…* → *All changes saved* (with **Retry save** if
+a save fails).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -31,6 +31,11 @@ export function renameProject(id: string, name: string): Promise<Project> {
   return apiRequest<Project>(`/projects/${id}`, { method: 'PATCH', body: { name } })
 }
 
+/** Persist a whole scene (what the autosave in the editor sends). */
+export function updateScene(id: string, scene: Scene): Promise<Project> {
+  return apiRequest<Project>(`/projects/${id}`, { method: 'PATCH', body: { scene } })
+}
+
 export async function deleteProject(id: string): Promise<void> {
   await apiRequest<void>(`/projects/${id}`, { method: 'DELETE' })
 }
