@@ -40,7 +40,8 @@ Scene PATCHes auto-checkpoint the state they overwrite at most once every
 so it can be undone.
 
 Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
-(see `.env.example` — a development placeholder is used when unset).
+(see `.env.example` — required in any real deployment; when unset the backend
+generates a random per-process key, so no signing key is ever committed).
 
 CORS: browser origins are listed in `CORS_ORIGINS` (comma-separated or a JSON
 array; defaults to the Vite dev server, `http://localhost:5173`).
@@ -57,7 +58,8 @@ SQLAlchemy + Alembic against PostgreSQL (via psycopg 3).
 - Connection settings come from the environment (`.env` in the repo root is
   read automatically): `DATABASE_URL`, or the `POSTGRES_USER`,
   `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT` and `POSTGRES_DB`
-  variables it is composed from.
+  variables it is composed from. No credential is stored in the source
+  tree — `POSTGRES_PASSWORD` must be set in `.env` (compose requires it).
 - Migrations live in `alembic/versions/`; `docker compose up` applies them
   on backend startup (see the `Dockerfile` CMD), or run
   `alembic upgrade head` manually.

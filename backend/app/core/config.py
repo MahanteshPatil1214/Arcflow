@@ -7,9 +7,10 @@ target (CI, tests, a managed database).
 """
 
 import json
+import secrets
 from urllib.parse import quote
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,15 +29,19 @@ class Settings(BaseSettings):
     # Databases used by the test suite (set in CI, see ci.yml).
     test_database_url: str | None = None
 
-    # JWT signing. Override SECRET_KEY in any real deployment — the
-    # default below is a development placeholder, never a real secret
-    # (length kept >= 32 bytes so PyJWT accepts it for HS256).
-    secret_key: str = "dev-secret-change-me-please-0123456789abcdef0123456789"
+    # JWT signing. Set SECRET_KEY in any real deployment. When it is unset
+    # (local dev, CI) a random key is generated for the process, so no
+    # signing key — not even a placeholder — is ever committed; dev sessions
+    # simply end when the process restarts.
+    secret_key: str = Field(default_factory=lambda: secrets.token_hex(32))
     access_token_expire_minutes: int = 60 * 24
     jwt_algorithm: str = "HS256"
 
+    # Credentials live in the environment only (`.env`, see .env.example),
+    # never in source: compose requires POSTGRES_PASSWORD there, or set the
+    # full DATABASE_URL instead.
     postgres_user: str = "arcflow"
-    postgres_password: str = "arcflow"
+    postgres_password: str = ""
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     postgres_db: str = "arcflow"
