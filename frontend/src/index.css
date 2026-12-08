@@ -249,3 +249,499 @@ body {
   color: #64748b;
   font-size: 12px;
 }
+
+/* --- Auth pages (login / register) --- */
+
+.auth-page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #f8fafc;
+  overflow: auto;
+  padding: 24px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.auth-title {
+  margin: 0;
+  font-size: 20px;
+  color: #0f172a;
+}
+
+.auth-subtitle {
+  margin: -8px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.auth-error {
+  margin: 0;
+  padding: 8px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.auth-field input {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  color: #0f172a;
+}
+
+.auth-field input:focus {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+  border-color: #60a5fa;
+}
+
+.auth-optional {
+  color: #94a3b8;
+  font-weight: normal;
+}
+
+.auth-submit {
+  padding: 9px 12px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.auth-submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.auth-alt {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.auth-alt a {
+  color: #2563eb;
+}
+
+/* --- Account chip on the editor --- */
+
+.account-menu {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  font-size: 13px;
+}
+
+.account-email {
+  color: #334155;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-action {
+  padding: 4px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-action:hover {
+  background: #f8fafc;
+}
+
+/* --- Project dashboard --- */
+
+.dashboard {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #f8fafc;
+  padding: 32px 24px;
+}
+
+.dashboard-header {
+  max-width: 720px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-header h1 {
+  margin: 0;
+  font-size: 22px;
+  color: #0f172a;
+}
+
+.dashboard-create {
+  max-width: 720px;
+  margin: 0 auto 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.dashboard-create input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  color: #0f172a;
+  background: #fff;
+}
+
+.dashboard-create button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.dashboard-create button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.dashboard-create button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dashboard-error {
+  max-width: 720px;
+  margin: 0 auto 16px;
+  padding: 8px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.dashboard-status {
+  max-width: 720px;
+  margin: 0 auto;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.project-list {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.project-thumbnail {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 40px;
+  object-fit: cover;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+}
+
+.project-thumbnail-empty {
+  color: #94a3b8;
+  font-size: 9px;
+}
+
+.project-name {
+  flex: 1;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.project-name:hover {
+  text-decoration: underline;
+}
+
+.project-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.project-actions button,
+.project-rename button {
+  padding: 5px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.project-actions button:hover {
+  background: #f8fafc;
+}
+
+.project-delete.armed {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.project-rename {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.project-rename input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+/* --- Editor chrome and shared route states --- */
+
+.route-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.editor-state {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #f8fafc;
+  font-size: 14px;
+}
+
+.editor-state a {
+  color: #2563eb;
+}
+
+.editor-header {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 340px);
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+}
+
+.editor-header a {
+  color: #2563eb;
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.editor-header h1 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Save indicator (autosave) --- */
+
+.save-state {
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.save-state-dirty {
+  color: #b45309;
+}
+
+.save-state-saving {
+  color: #2563eb;
+}
+
+.save-state-error {
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.save-retry {
+  padding: 4px 8px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.save-retry:hover {
+  background: #fee2e2;
+}
+
+/* --- Editor actions and version history --- */
+
+.header-action {
+  padding: 4px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.header-action:hover:not(:disabled) {
+  background: #f8fafc;
+}
+
+.header-action:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.version-panel {
+  position: fixed;
+  top: 60px;
+  right: 12px;
+  z-index: 20;
+  width: 300px;
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+
+.version-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.version-panel-header h2 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.version-list {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.version-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.version-item time {
+  font-size: 12px;
+  color: #475569;
+}
+
+.version-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: #94a3b8;
+}

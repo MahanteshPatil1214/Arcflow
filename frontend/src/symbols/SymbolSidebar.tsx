@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SymbolDefinition } from '../engine/types'
+import { fetchSymbols } from '../api/symbols'
 import type { SymbolSet } from './catalog'
 import { searchSymbols, startSymbolDrag, symbolSets } from './catalog'
-import {
-  LUCIDE_CATEGORY,
-  LUCIDE_LIMIT,
-  loadLucideIcons,
-  loadedLucideIcons,
-} from './lucideIcons'
+import { LUCIDE_CATEGORY, LUCIDE_LIMIT, loadLucideIcons, loadedLucideIcons } from './lucideIcons'
 
 interface SymbolSidebarProps {
-  /** Sets to display; defaults to the registered catalog. */
+  /** Sets to display; when omitted they are loaded from the API. */
   sets?: SymbolSet[]
 }
 
@@ -18,12 +14,18 @@ interface SymbolSidebarProps {
  * Left-hand symbol library: symbols grouped by category with a search
  * box; items are dragged from here onto the canvas to place them.
  *
+ * The catalog comes from `GET /libraries/symbols`; the bundled copy is
+ * shown immediately and kept whenever the API cannot be reached, so the
+ * editor still works offline.
+ *
  * A non-empty query also searches the general Lucide icon library,
  * which is lazy-loaded on first use (a separate chunk) and appended as
  * an "Icons" section.
  */
-export default function SymbolSidebar({ sets = symbolSets() }: SymbolSidebarProps) {
+export default function SymbolSidebar({ sets: provided }: SymbolSidebarProps) {
   const [query, setQuery] = useState('')
+  // Bundled catalog first (instant paint), replaced by the API's copy.
+  const [sets, setSets] = useState<SymbolSet[]>(() => provided ?? symbolSets())
   // The Lucide chunk, resolved lazily on the first search (null = cold).
   const [icons, setIcons] = useState<SymbolSet | null>(() => loadedLucideIcons())
   const alive = useRef(true)
@@ -34,6 +36,18 @@ export default function SymbolSidebar({ sets = symbolSets() }: SymbolSidebarProp
       alive.current = false
     }
   }, [])
+
+  // An explicit `sets` prop (tools, tests) is authoritative — no fetch.
+  useEffect(() => {
+    if (provided) return
+    fetchSymbols()
+      .then((remote) => {
+        if (alive.current && remote.length > 0) setSets(remote)
+      })
+      .catch(() => {
+        // Offline or no backend: keep the bundled catalog.
+      })
+  }, [provided])
 
   const trimmed = query.trim()
 

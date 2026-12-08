@@ -57,6 +57,13 @@ cp .env.example .env       # set POSTGRES_PASSWORD first (never committed)
 docker compose up --build   # PostgreSQL + backend
 ```
 
+### Frontend to backend
+
+The frontend talks to the API at `http://localhost:8001` by default (set
+`VITE_API_URL` in `frontend/.env.local` to change it) and signs requests with
+a JWT obtained on the `/login` and `/register` pages. The backend must allow
+the frontend origin via `CORS_ORIGINS` (defaults to the Vite dev server).
+
 ## Development process
 
 The implementation plan lives in [`docs/PLAN.md`](docs/PLAN.md). Work happens on
@@ -117,6 +124,42 @@ set.
 | Search | Type in the sidebar's search box — matches names, tags and categories |
 | General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
 | Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
+
+The catalog itself is served by the API (`GET /libraries/symbols`); the
+editor fetches it when the sidebar opens and falls back to its bundled copy
+if the backend is unreachable, so symbols work offline too.
+
+## Accounts and projects (Phase 4)
+
+Sign in or create an account at `/login` / `/register`; the dashboard at
+`/projects` manages your diagrams, and opening one loads the editor at
+`/projects/<id>`.
+
+| Action | How |
+|---|---|
+| Register / sign in | `/register` / `/login` (the editor's **Sign in** chip links there) |
+| Create a project | Type a name in the dashboard and press **New project** |
+| Open a project | Click its name on the dashboard |
+| Rename a project | **Rename** → edit inline → **Save** |
+| Duplicate a project | **Duplicate** — copies the scene and thumbnail into a new "(copy)" project |
+| Delete a project | **Delete**, then **Confirm delete** (two-step, no dialog) |
+| Save a version | **Save version** in the editor header snapshots the current state |
+| Restore an old state | **History** → **Restore** on a snapshot |
+| Sign out | The account chip in the top-right corner |
+
+Every project card shows a **thumbnail**: the last rendered PNG of the scene,
+sent along with each autosave (projects not yet edited show a placeholder).
+
+The editor **autosaves**: committed changes are written to the server about a
+second after the last edit (and flushed if you leave the page), so reloading
+always shows your latest saved work. The header indicator reports the state:
+*Unsaved changes* → *Saving…* → *All changes saved* (with **Retry save** if
+a save fails).
+
+**Version history** keeps you safe: besides explicit snapshots, the server
+auto-checkpoints the state a save is about to overwrite — at most once every
+five minutes, so autosave never floods the list. Restoring snapshots the state
+it replaces first, so a restore is itself undoable.
 
 ## License
 
