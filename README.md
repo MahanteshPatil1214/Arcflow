@@ -125,6 +125,10 @@ set.
 | General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
 | Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
 
+The catalog itself is served by the API (`GET /libraries/symbols`); the
+editor fetches it when the sidebar opens and falls back to its bundled copy
+if the backend is unreachable, so symbols work offline too.
+
 ## Accounts and projects (Phase 4)
 
 Sign in or create an account at `/login` / `/register`; the dashboard at

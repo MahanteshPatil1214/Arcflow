@@ -21,6 +21,7 @@ Run these from `backend/`:
 | Endpoint | Description |
 |---|---|
 | `GET /health` | Liveness probe |
+| `GET /libraries/symbols` | The symbol catalog: `{ sets: [{ category, symbols: [...] }] }` (public) |
 | `POST /auth/register` | Create an account (`email`, `password` ≥ 8 chars, optional `full_name`) → 201 |
 | `POST /auth/login` | Exchange credentials for a bearer token (`401` on bad credentials) |
 | `GET /auth/me` | The authenticated user (`Authorization: Bearer <token>`) |
@@ -43,6 +44,11 @@ Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
 
 CORS: browser origins are listed in `CORS_ORIGINS` (comma-separated or a JSON
 array; defaults to the Vite dev server, `http://localhost:5173`).
+
+The symbol catalog is `app/libraries/symbols.json`, exported from the
+frontend's authored sets (`frontend/src/symbols`); a frontend test fails if
+the two ever drift. Re-export with `EXPORT_SYMBOLS=1` in `frontend/` (see
+`frontend/src/symbols/exportCatalog.test.ts`).
 
 ## Database
 

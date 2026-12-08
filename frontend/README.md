@@ -34,6 +34,11 @@ Vite + React + TypeScript UI and HTML Canvas 2D engine.
 - `src/thumbnails/generateThumbnail.ts` — renders the scene to a small PNG
   data URL with the same drawing code as the canvas; returns `null` (and the
   dashboard shows a placeholder) when no 2D canvas is available.
+- `src/api/symbols.ts` — `fetchSymbols()` loads the catalog from
+  `GET /libraries/symbols`; `SymbolSidebar` shows the bundled copy
+  immediately and swaps in the API's version (keeping the bundled one if the
+  request fails). After editing a symbol set, re-export the JSON the backend
+  serves: `$env:EXPORT_SYMBOLS = '1'; npx vitest run src/symbols/exportCatalog.test.ts`.
 
 Routes: `/login`, `/register`, `/` (redirects to `/projects`), `/projects`
 (dashboard) and `/projects/:id` (editor).

@@ -1,0 +1,662 @@
+{
+  "sets": [
+    {
+      "category": "Flowchart",
+      "symbols": [
+        {
+          "id": "flowchart/process",
+          "name": "Process",
+          "category": "Flowchart",
+          "tags": [
+            "step",
+            "task",
+            "action"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/decision",
+          "name": "Decision",
+          "category": "Flowchart",
+          "tags": [
+            "branch",
+            "if",
+            "switch",
+            "condition"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,3 22,12 12,21 2,12\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/terminator",
+          "name": "Terminator",
+          "category": "Flowchart",
+          "tags": [
+            "start",
+            "end",
+            "begin",
+            "stop"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/database",
+          "name": "Database",
+          "category": "Flowchart",
+          "tags": [
+            "db",
+            "storage",
+            "table",
+            "data"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M3 6v10a9 3 0 0 0 18 0V6\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"6\" rx=\"9\" ry=\"3\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/document",
+          "name": "Document",
+          "category": "Flowchart",
+          "tags": [
+            "report",
+            "file",
+            "output",
+            "paper"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M3 5h18v10c-3 3-6-3-9 0-3 3-6-3-9 0z\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/input-output",
+          "name": "Input/Output",
+          "category": "Flowchart",
+          "tags": [
+            "io",
+            "input",
+            "output",
+            "data",
+            "parallelogram"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"2,17 6,7 22,7 18,17\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/preparation",
+          "name": "Preparation",
+          "category": "Flowchart",
+          "tags": [
+            "hexagon",
+            "prepare",
+            "filter",
+            "adjust"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"6,6 18,6 22,12 18,18 6,18 2,12\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/manual-input",
+          "name": "Manual Input",
+          "category": "Flowchart",
+          "tags": [
+            "form",
+            "entry",
+            "keyboard",
+            "submit"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"2,8 22,4 22,17 2,17\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/manual-operation",
+          "name": "Manual Operation",
+          "category": "Flowchart",
+          "tags": [
+            "human",
+            "operator",
+            "review"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"4,7 20,7 17,17 7,17\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/connector",
+          "name": "Connector",
+          "category": "Flowchart",
+          "tags": [
+            "circle",
+            "link",
+            "jump",
+            "on-page"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"7\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/off-page",
+          "name": "Off-page Connector",
+          "category": "Flowchart",
+          "tags": [
+            "page",
+            "continue",
+            "arrow",
+            "next"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"4,4 20,4 20,14 12,21 4,14\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "flowchart/loop-limit",
+          "name": "Loop Limit",
+          "category": "Flowchart",
+          "tags": [
+            "limit",
+            "loop",
+            "frame",
+            "bounds"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M3 9h18\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "UML",
+      "symbols": [
+        {
+          "id": "uml/class",
+          "name": "Class",
+          "category": "UML",
+          "tags": [
+            "object",
+            "type",
+            "classifier",
+            "static"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M2 9h20M2 14h20\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/object",
+          "name": "Object",
+          "category": "UML",
+          "tags": [
+            "instance",
+            "runtime",
+            "object"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M4 9h16\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/interface",
+          "name": "Interface",
+          "category": "UML",
+          "tags": [
+            "lollipop",
+            "contract",
+            "port",
+            "api"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M3 12h10\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"17\" cy=\"12\" r=\"4\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/package",
+          "name": "Package",
+          "category": "UML",
+          "tags": [
+            "namespace",
+            "folder",
+            "module"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M3 7h6l2 2h10v11H3z\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/component",
+          "name": "Component",
+          "category": "UML",
+          "tags": [
+            "part",
+            "library",
+            "plugin"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"8\" width=\"5\" height=\"3\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"4\" y=\"14\" width=\"5\" height=\"3\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"7\" y=\"5\" width=\"15\" height=\"14\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/node",
+          "name": "Node",
+          "category": "UML",
+          "tags": [
+            "3d",
+            "deployment",
+            "server",
+            "device"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"4,9 8,5 21,5 17,9\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><polygon points=\"17,9 21,5 21,16 17,19\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"4\" y=\"9\" width=\"13\" height=\"10\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/actor",
+          "name": "Actor",
+          "category": "UML",
+          "tags": [
+            "user",
+            "person",
+            "role",
+            "agent"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"5\" r=\"3\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M12 8v6M7 11h10M12 14l-3.5 5M12 14l3.5 5\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/use-case",
+          "name": "Use Case",
+          "category": "UML",
+          "tags": [
+            "usecase",
+            "scenario",
+            "requirement"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"12\" rx=\"10\" ry=\"6\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/note",
+          "name": "Note",
+          "category": "UML",
+          "tags": [
+            "annotation",
+            "comment",
+            "remark"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M4 4h12l4 4v12H4z\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M16 4v4h4\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "uml/activation",
+          "name": "Activation",
+          "category": "UML",
+          "tags": [
+            "execution",
+            "lifeline",
+            "bar"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"10\" y=\"3\" width=\"4\" height=\"18\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "ER",
+      "symbols": [
+        {
+          "id": "er/entity",
+          "name": "Entity",
+          "category": "ER",
+          "tags": [
+            "strong",
+            "table",
+            "box"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"10\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/weak-entity",
+          "name": "Weak Entity",
+          "category": "ER",
+          "tags": [
+            "weak",
+            "dependent",
+            "nested"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"10\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"5\" y=\"9\" width=\"14\" height=\"6\" rx=\"0\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/relationship",
+          "name": "Relationship",
+          "category": "ER",
+          "tags": [
+            "association",
+            "link",
+            "diamond"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,4 21,12 12,20 3,12\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/identifying-relationship",
+          "name": "Identifying Relationship",
+          "category": "ER",
+          "tags": [
+            "identifying",
+            "weak",
+            "total",
+            "diamond"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,4 21,12 12,20 3,12\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><polygon points=\"12,7 17.5,12 12,17 6.5,12\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/attribute",
+          "name": "Attribute",
+          "category": "ER",
+          "tags": [
+            "field",
+            "column",
+            "property",
+            "value"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"12\" rx=\"9\" ry=\"5\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/multivalued-attribute",
+          "name": "Multivalued Attribute",
+          "category": "ER",
+          "tags": [
+            "multi",
+            "list",
+            "set",
+            "array"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"12\" rx=\"9\" ry=\"5\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"12\" rx=\"7\" ry=\"3\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/key-attribute",
+          "name": "Key Attribute",
+          "category": "ER",
+          "tags": [
+            "key",
+            "primary",
+            "id",
+            "unique"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"12\" rx=\"9\" ry=\"5\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M8 14.5h8\" fill=\"none\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "er/derived-attribute",
+          "name": "Derived Attribute",
+          "category": "ER",
+          "tags": [
+            "derived",
+            "computed",
+            "calculated"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"12\" rx=\"9\" ry=\"5\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-dasharray=\"3 2\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "AWS",
+      "symbols": [
+        {
+          "id": "aws/compute",
+          "name": "Compute",
+          "category": "AWS",
+          "tags": [
+            "ec2",
+            "instance",
+            "virtual machine",
+            "server",
+            "cpu"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M10 8V5M14 8V5M10 16v3M14 16v3M8 10H5M8 14H5M16 10h3M16 14h3\" fill=\"none\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "aws/storage",
+          "name": "Storage",
+          "category": "AWS",
+          "tags": [
+            "s3",
+            "bucket",
+            "object",
+            "files"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M4 7h16l-1.6 11.5H5.6z\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"7\" rx=\"8\" ry=\"2.5\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "aws/database",
+          "name": "Database",
+          "category": "AWS",
+          "tags": [
+            "rds",
+            "aurora",
+            "dynamodb",
+            "table"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M4 7v9.5a8 2.6 0 0 0 16 0V7\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"7\" rx=\"8\" ry=\"2.6\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "aws/network",
+          "name": "Cloud Network",
+          "category": "AWS",
+          "tags": [
+            "vpc",
+            "cloud",
+            "internet",
+            "edge"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M7 17h10a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 6.2 9.4a3.9 3.9 0 0 0 .8 7.56z\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "Azure",
+      "symbols": [
+        {
+          "id": "azure/compute",
+          "name": "Compute",
+          "category": "Azure",
+          "tags": [
+            "vm",
+            "virtual machine",
+            "scale set",
+            "server"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"0.5\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "azure/storage",
+          "name": "Storage",
+          "category": "Azure",
+          "tags": [
+            "blob",
+            "files",
+            "account",
+            "tier"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"4\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"4\" y=\"10\" width=\"16\" height=\"4\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"4\" y=\"15\" width=\"16\" height=\"4\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "azure/database",
+          "name": "Database",
+          "category": "Azure",
+          "tags": [
+            "sql",
+            "cosmos",
+            "postgres",
+            "table"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M4 7v9.5a8 2.6 0 0 0 16 0V7\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"7\" rx=\"8\" ry=\"2.6\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "azure/web-app",
+          "name": "Web App",
+          "category": "Azure",
+          "tags": [
+            "app service",
+            "website",
+            "browser",
+            "frontend"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M3 9.5h18\" fill=\"none\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><circle cx=\"6.5\" cy=\"7.2\" r=\"0.9\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"9.5\" cy=\"7.2\" r=\"0.9\" fill=\"#eff6ff\" stroke=\"#0078d4\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "Google Cloud",
+      "symbols": [
+        {
+          "id": "gcp/compute",
+          "name": "Compute",
+          "category": "Google Cloud",
+          "tags": [
+            "gce",
+            "instance",
+            "vm",
+            "machine"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"0.5\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "gcp/storage",
+          "name": "Storage",
+          "category": "Google Cloud",
+          "tags": [
+            "bucket",
+            "gcs",
+            "object",
+            "files"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"8\" width=\"16\" height=\"11\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M6 4h12l2 4H4z\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "gcp/database",
+          "name": "Database",
+          "category": "Google Cloud",
+          "tags": [
+            "spanner",
+            "bigtable",
+            "sql",
+            "firestore"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M4 7v9.5a8 2.6 0 0 0 16 0V7\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"7\" rx=\"8\" ry=\"2.6\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "gcp/network",
+          "name": "Network",
+          "category": "Google Cloud",
+          "tags": [
+            "vpc",
+            "globe",
+            "internet",
+            "edge",
+            "cdn"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"8\" fill=\"#eff6ff\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M4 12h16\" fill=\"none\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 4c3.2 3.4 3.2 12.6 0 16M12 4c-3.2 3.4-3.2 12.6 0 16\" fill=\"none\" stroke=\"#1a73e8\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "Kubernetes",
+      "symbols": [
+        {
+          "id": "k8s/pod",
+          "name": "Pod",
+          "category": "Kubernetes",
+          "tags": [
+            "kubernetes",
+            "container",
+            "unit",
+            "application"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"6\" width=\"16\" height=\"12\" rx=\"2\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"7\" y=\"9\" width=\"4\" height=\"3.5\" rx=\"0.5\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"13\" y=\"9\" width=\"4\" height=\"3.5\" rx=\"0.5\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"7\" y=\"13.5\" width=\"10\" height=\"2.5\" rx=\"0.5\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "k8s/node",
+          "name": "Node",
+          "category": "Kubernetes",
+          "tags": [
+            "worker",
+            "minion",
+            "machine",
+            "cluster member"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><polygon points=\"12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "k8s/deployment",
+          "name": "Deployment",
+          "category": "Kubernetes",
+          "tags": [
+            "rollout",
+            "replica",
+            "workload",
+            "stateless"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"9\" width=\"5.5\" height=\"6\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"9.25\" y=\"9\" width=\"5.5\" height=\"6\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><rect x=\"15.5\" y=\"9\" width=\"5.5\" height=\"6\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "k8s/service",
+          "name": "Service",
+          "category": "Kubernetes",
+          "tags": [
+            "expose",
+            "load balance",
+            "proxy",
+            "port"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M2 12h5M17 12h5\" fill=\"none\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><polygon points=\"4,10 7,12 4,14\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><polygon points=\"20,10 17,12 20,14\" fill=\"#eff6ff\" stroke=\"#326ce5\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "Docker",
+      "symbols": [
+        {
+          "id": "docker/container",
+          "name": "Container",
+          "category": "Docker",
+          "tags": [
+            "runtime",
+            "isolated",
+            "instance",
+            "sandbox"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"9\" rx=\"1\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M8 8v9M12 8v9M16 8v9\" fill=\"none\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "docker/image",
+          "name": "Image",
+          "category": "Docker",
+          "tags": [
+            "layer",
+            "artifact",
+            "snapshot",
+            "template"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"4\" width=\"14\" height=\"16\" rx=\"1.5\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M5 9.3h14M5 14.6h14\" fill=\"none\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "docker/volume",
+          "name": "Volume",
+          "category": "Docker",
+          "tags": [
+            "disk",
+            "persist",
+            "storage",
+            "mount"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><ellipse cx=\"12\" cy=\"9\" rx=\"8\" ry=\"3\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><ellipse cx=\"12\" cy=\"15\" rx=\"8\" ry=\"3\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M4 9v6M20 9v6\" fill=\"none\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        },
+        {
+          "id": "docker/network",
+          "name": "Network",
+          "category": "Docker",
+          "tags": [
+            "bridge",
+            "link",
+            "mesh",
+            "overlay"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"6\" cy=\"6.5\" r=\"3\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"18\" cy=\"6.5\" r=\"3\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"12\" cy=\"17.5\" r=\"3\" fill=\"#eff6ff\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path d=\"M8.6 7.4l2.2 7M15.4 7.4l-2.2 7M9 6.5h6\" fill=\"none\" stroke=\"#2496ed\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+        }
+      ]
+    },
+    {
+      "category": "Basics",
+      "symbols": [
+        {
+          "id": "basics/card",
+          "name": "Card",
+          "category": "Basics",
+          "tags": [
+            "box",
+            "rectangle",
+            "panel"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\" fill=\"#f8fafc\" stroke=\"#475569\" stroke-width=\"1.5\"/></svg>"
+        },
+        {
+          "id": "basics/note",
+          "name": "Note",
+          "category": "Basics",
+          "tags": [
+            "memo",
+            "text",
+            "comment"
+          ],
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"1.5\" fill=\"#fffbeb\" stroke=\"#b45309\" stroke-width=\"1.5\"/><path d=\"M7 8h10M7 12h10M7 16h6\" fill=\"none\" stroke=\"#b45309\" stroke-width=\"1.5\"/></svg>"
+        }
+      ]
+    }
+  ]
+}
