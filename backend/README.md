@@ -27,8 +27,16 @@ Run these from `backend/`:
 | `POST /projects` | Create a project (`name`) → 201 with an empty scene |
 | `GET /projects` | The current user's projects, most recently updated first (no scenes) |
 | `GET /projects/{id}` | One project including its `scene` (owner only, otherwise 404) |
-| `PATCH /projects/{id}` | Update `name` and/or `scene` (owner only) — drives autosave |
+| `PATCH /projects/{id}` | Update `name`, `scene` and/or `thumbnail` (owner only) — drives autosave |
 | `DELETE /projects/{id}` | Delete a project (owner only) → 204 |
+| `POST /projects/{id}/duplicate` | Copy a project (scene + thumbnail) → 201 |
+| `GET /projects/{id}/versions` | Version history, newest first (headers only, no scenes) |
+| `POST /projects/{id}/versions` | Snapshot the current scene → 201 |
+| `POST /projects/{id}/versions/{vid}/restore` | Load a snapshot back → 200 with the restored scene |
+
+Scene PATCHes auto-checkpoint the state they overwrite at most once every
+`VERSION_INTERVAL_MINUTES` (5); a restore snapshots the replaced state first,
+so it can be undone.
 
 Password hashing is bcrypt; tokens are JWTs (HS256) signed with `SECRET_KEY`
 (see `.env.example` — a development placeholder is used when unset).

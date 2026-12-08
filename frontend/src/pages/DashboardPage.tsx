@@ -1,7 +1,8 @@
 /**
- * The project dashboard: list, create, rename and delete — the entry point
- * to the editor. Every action talks to the owner-scoped CRUD API; the list
- * never contains anyone else's projects (the server guarantees that).
+ * The project dashboard: list, create, rename, duplicate and delete — the
+ * entry point to the editor. Every action talks to the owner-scoped CRUD
+ * API; the list never contains anyone else's projects (the server
+ * guarantees that), and each card shows the last rendered thumbnail.
  */
 
 import { useEffect, useState, type FormEvent } from 'react'
@@ -9,6 +10,7 @@ import { Link } from 'react-router-dom'
 import {
   createProject,
   deleteProject,
+  duplicateProject,
   listProjects,
   renameProject,
   type ProjectSummary,
@@ -30,6 +32,8 @@ export default function DashboardPage() {
 
   // Delete is two-step: the first click arms it, the second confirms.
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  // Projects currently being duplicated (ids), to disable their button.
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -108,6 +112,19 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleDuplicate(project: ProjectSummary) {
+    setError(null)
+    setDuplicatingId(project.id)
+    try {
+      const copy = await duplicateProject(project.id)
+      setProjects((current) => [copy, ...(current ?? [])])
+    } catch (thrown) {
+      setError(errorMessage(thrown))
+    } finally {
+      setDuplicatingId(null)
+    }
+  }
+
   return (
     <main className="dashboard">
       <header className="dashboard-header">
@@ -165,10 +182,29 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <>
+                  {project.thumbnail ? (
+                    <img
+                      className="project-thumbnail"
+                      src={project.thumbnail}
+                      alt=""
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <span className="project-thumbnail project-thumbnail-empty" aria-hidden="true">
+                      No preview
+                    </span>
+                  )}
                   <Link className="project-name" to={`/projects/${project.id}`}>
                     {project.name}
                   </Link>
                   <div className="project-actions">
+                    <button
+                      type="button"
+                      disabled={duplicatingId === project.id}
+                      onClick={() => void handleDuplicate(project)}
+                    >
+                      {duplicatingId === project.id ? 'Duplicating…' : 'Duplicate'}
+                    </button>
                     <button type="button" onClick={() => startRename(project)}>
                       Rename
                     </button>

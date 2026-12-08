@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -172,6 +172,61 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByTestId('dashboard-empty')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Doomed' })).not.toBeInTheDocument()
+  })
+
+  it('shows the rendered thumbnail, or a placeholder for projects without one', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, [
+        { ...summary('p1', 'Drawn'), thumbnail: 'data:image/png;base64,AAA' },
+        summary('p2', 'Blank'),
+      ]),
+    )
+
+    const { container } = renderDashboard()
+    await screen.findByRole('link', { name: 'Drawn' })
+
+    const thumb = container.querySelector('.project-thumbnail') as HTMLImageElement | null
+    expect(thumb).toBeInstanceOf(HTMLImageElement)
+    expect(thumb).toHaveAttribute('src', 'data:image/png;base64,AAA')
+    expect(container.querySelector('.project-thumbnail-empty')).toHaveTextContent('No preview')
+  })
+
+  it('duplicates a project and shows the copy at the top', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/duplicate')) {
+        expect(JSON.parse(init.body as string)).toEqual({})
+        return Promise.resolve(jsonResponse(201, { ...summary('p2', 'First (copy)') }))
+      }
+      return Promise.resolve(jsonResponse(200, [summary('p1', 'First')]))
+    })
+    renderDashboard()
+    await screen.findByRole('link', { name: 'First' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+
+    const copy = await screen.findByRole('link', { name: 'First (copy)' })
+    expect(copy).toHaveAttribute('href', '/projects/p2')
+    // The copy joins the list ahead of the original.
+    const names = within(screen.getByRole('list'))
+      .getAllByRole('link')
+      .map((node) => node.textContent)
+    expect(names).toEqual(['First (copy)', 'First'])
+  })
+
+  it('reports a failed duplicate without dropping the list', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/duplicate')) {
+        return Promise.resolve(jsonResponse(500, { detail: 'Database hiccup' }))
+      }
+      return Promise.resolve(jsonResponse(200, [summary('p1', 'First')]))
+    })
+    renderDashboard()
+    await screen.findByRole('link', { name: 'First' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database hiccup')
+    expect(screen.getByRole('link', { name: 'First' })).toBeInTheDocument()
   })
 
   it('shows a sign-in link when there is no session', async () => {

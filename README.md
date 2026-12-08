@@ -137,14 +137,25 @@ Sign in or create an account at `/login` / `/register`; the dashboard at
 | Create a project | Type a name in the dashboard and press **New project** |
 | Open a project | Click its name on the dashboard |
 | Rename a project | **Rename** → edit inline → **Save** |
+| Duplicate a project | **Duplicate** — copies the scene and thumbnail into a new "(copy)" project |
 | Delete a project | **Delete**, then **Confirm delete** (two-step, no dialog) |
+| Save a version | **Save version** in the editor header snapshots the current state |
+| Restore an old state | **History** → **Restore** on a snapshot |
 | Sign out | The account chip in the top-right corner |
+
+Every project card shows a **thumbnail**: the last rendered PNG of the scene,
+sent along with each autosave (projects not yet edited show a placeholder).
 
 The editor **autosaves**: committed changes are written to the server about a
 second after the last edit (and flushed if you leave the page), so reloading
 always shows your latest saved work. The header indicator reports the state:
 *Unsaved changes* → *Saving…* → *All changes saved* (with **Retry save** if
 a save fails).
+
+**Version history** keeps you safe: besides explicit snapshots, the server
+auto-checkpoints the state a save is about to overwrite — at most once every
+five minutes, so autosave never floods the list. Restoring snapshots the state
+it replaces first, so a restore is itself undoable.
 
 ## License
 

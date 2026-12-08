@@ -21,15 +21,19 @@ Vite + React + TypeScript UI and HTML Canvas 2D engine.
 - `src/auth/` — `AuthProvider` restores the session from the stored JWT on
   load (`GET /auth/me`) and exposes `signIn` / `signUp` / `signOut`.
 - `src/pages/LoginPage.tsx`, `src/pages/RegisterPage.tsx` — the auth screens.
-- `src/pages/DashboardPage.tsx` — `/projects`: list, create, inline rename and
-  two-step delete.
+- `src/pages/DashboardPage.tsx` — `/projects`: list (with thumbnails), create,
+  duplicate, inline rename and two-step delete.
 - `src/pages/EditorPage.tsx` — `/projects/:id`: loads the project and opens
-  the canvas; `src/auth/RequireAuth.tsx` guards both routes (signed-out
-  visitors are redirected to `/login`).
+  the canvas; the header also holds **Save version** and the **History**
+  panel (list + restore). `src/auth/RequireAuth.tsx` guards both routes
+  (signed-out visitors are redirected to `/login`).
 - `src/hooks/useAutosave.ts` — debounced autosave behind the editor's save
-  indicator: batches committed element changes, PATCHes the scene after
-  `AUTOSAVE_DELAY_MS` of quiet, keeps changes made during an in-flight save
-  and flushes pending work on unmount.
+  indicator: batches committed element changes, PATCHes the scene (plus a
+  freshly rendered thumbnail) after `AUTOSAVE_DELAY_MS` of quiet, keeps
+  changes made during an in-flight save and flushes pending work on unmount.
+- `src/thumbnails/generateThumbnail.ts` — renders the scene to a small PNG
+  data URL with the same drawing code as the canvas; returns `null` (and the
+  dashboard shows a placeholder) when no 2D canvas is available.
 
 Routes: `/login`, `/register`, `/` (redirects to `/projects`), `/projects`
 (dashboard) and `/projects/:id` (editor).

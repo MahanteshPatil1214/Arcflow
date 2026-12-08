@@ -2,9 +2,9 @@
  * Debounced autosave for the editor.
  *
  * The canvas reports committed element changes; this hook batches them and
- * PATCHes the scene to `PUT`-like `PATCH /projects/{id}` after a quiet period.
- * Changes made while a save is in flight are kept and saved in the next
- * round, so the server always converges on what the user sees.
+ * PATCHes the scene (plus a freshly rendered thumbnail) after a quiet
+ * period. Changes made while a save is in flight are kept and saved in the
+ * next round, so the server always converges on what the user sees.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -16,19 +16,29 @@ export const AUTOSAVE_DELAY_MS = 800
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error'
 
+interface Pending {
+  scene: Scene
+  /** PNG data URL for the dashboard; omitted when generation failed. */
+  thumbnail?: string
+}
+
 export interface Autosave {
   /** Current state of the save indicator. */
   status: SaveStatus
   /** Queue the latest committed elements (the canvas's onElementsChange). */
-  queue: (elements: Element[]) => void
+  queue: (elements: Element[], thumbnail?: string) => void
   /** Send a failed save again (used by the indicator's retry button). */
   retry: () => void
+  /** Write pending work now; resolves when the request settles. */
+  flush: () => Promise<void>
+  /** Forget pending work (e.g. the scene was just replaced by a restore). */
+  reset: () => void
 }
 
 export function useAutosave(projectId: string): Autosave {
   const [status, setStatus] = useState<SaveStatus>('saved')
-  // The scene waiting to be written; null means there is nothing to save.
-  const pendingRef = useRef<Scene | null>(null)
+  // What is waiting to be written; null means there is nothing to save.
+  const pendingRef = useRef<Pending | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const inFlightRef = useRef(false)
   // Timers (and unmount flushes) must call the latest `save`; a ref keeps
@@ -40,14 +50,14 @@ export function useAutosave(projectId: string): Autosave {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    const scene = pendingRef.current
-    if (scene === null || inFlightRef.current) return
+    const pending = pendingRef.current
+    if (pending === null || inFlightRef.current) return
 
     pendingRef.current = null
     inFlightRef.current = true
     setStatus('saving')
     try {
-      await updateScene(projectId, scene)
+      await updateScene(projectId, pending.scene, pending.thumbnail)
       if (pendingRef.current !== null) {
         // Newer changes arrived mid-save: schedule the next round.
         setStatus('dirty')
@@ -58,7 +68,7 @@ export function useAutosave(projectId: string): Autosave {
       }
     } catch {
       // Keep whatever is queued so a retry (or the next edit) sends it.
-      if (pendingRef.current === null) pendingRef.current = scene
+      if (pendingRef.current === null) pendingRef.current = pending
       setStatus('error')
     } finally {
       inFlightRef.current = false
@@ -69,8 +79,9 @@ export function useAutosave(projectId: string): Autosave {
     saveRef.current = save
   }, [save])
 
-  const queue = useCallback((elements: Element[]) => {
-    pendingRef.current = { elements }
+  const queue = useCallback((elements: Element[], thumbnail?: string) => {
+    pendingRef.current =
+      thumbnail === undefined ? { scene: { elements } } : { scene: { elements }, thumbnail }
     setStatus((current) => (current === 'saving' ? current : 'dirty'))
     if (timerRef.current !== null) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => void saveRef.current(), AUTOSAVE_DELAY_MS)
@@ -78,6 +89,15 @@ export function useAutosave(projectId: string): Autosave {
 
   const retry = useCallback(() => {
     void saveRef.current()
+  }, [])
+
+  const flush = useCallback(() => saveRef.current(), [])
+
+  const reset = useCallback(() => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = null
+    pendingRef.current = null
+    setStatus('saved')
   }, [])
 
   // Leave nothing unwritten: flush pending work when the editor unmounts
@@ -89,5 +109,5 @@ export function useAutosave(projectId: string): Autosave {
     }
   }, [])
 
-  return { status, queue, retry }
+  return { status, queue, retry, flush, reset }
 }

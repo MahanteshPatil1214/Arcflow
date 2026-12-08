@@ -20,6 +20,12 @@ vi.mock('../engine/Canvas', () => ({
   },
 }))
 
+// The editor renders a PNG thumbnail with every autosave; jsdom has no
+// canvas, so the generator is stubbed with a fixed data URL.
+vi.mock('../thumbnails/generateThumbnail', () => ({
+  generateThumbnail: () => 'data:image/png;base64,THUMB',
+}))
+
 const PROJECT = {
   id: 'p1',
   name: 'My diagram',
@@ -127,7 +133,10 @@ describe('EditorPage', () => {
     const patches = patchCalls(fetchMock)
     expect(patches).toHaveLength(1)
     const [, init] = patches[0] as [string, RequestInit]
-    expect(JSON.parse(init.body as string)).toEqual({ scene: { elements } })
+    expect(JSON.parse(init.body as string)).toEqual({
+      scene: { elements },
+      thumbnail: 'data:image/png;base64,THUMB',
+    })
   })
 
   it('offers a retry after a failed save', async () => {
@@ -156,5 +165,104 @@ describe('EditorPage', () => {
       { timeout: 4000 },
     )
     expect(patchCalls(fetchMock).length).toBeGreaterThanOrEqual(2)
+  })
+
+  /** Routes the version endpoints on top of the plain project GET. */
+  function versionRoutes(
+    fetchMock: ReturnType<typeof vi.fn>,
+    { versions, restore }: { versions: unknown[]; restore?: unknown },
+  ) {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      if (method === 'POST' && url.endsWith('/restore')) {
+        return Promise.resolve(jsonResponse(200, restore ?? PROJECT))
+      }
+      if (method === 'POST' && url.endsWith('/versions')) {
+        return Promise.resolve(
+          jsonResponse(201, {
+            id: 'v2',
+            project_id: 'p1',
+            created_at: '2026-12-07T02:00:00Z',
+          }),
+        )
+      }
+      if (url.endsWith('/versions')) {
+        return Promise.resolve(jsonResponse(200, versions))
+      }
+      return Promise.resolve(jsonResponse(200, PROJECT))
+    })
+  }
+
+  it('saves an explicit version of the current state', async () => {
+    versionRoutes(fetchMock, { versions: [] })
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(await screen.findByTestId('versions-empty')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save version' }))
+
+    // The snapshot request is a plain POST to /projects/p1/versions.
+    const post = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        (init as RequestInit)?.method === 'POST' && (url as string).endsWith('/versions'),
+    )
+    expect(post).toBeDefined()
+    const [, init] = post as [string, RequestInit]
+    expect(init.body).toBe('{}')
+  })
+
+  it('lists the history and restores a snapshot into the canvas', async () => {
+    const restoredScene = { elements: [{ id: 'old-element' }] }
+    versionRoutes(fetchMock, {
+      versions: [
+        { id: 'v1', project_id: 'p1', created_at: '2026-12-07T01:00:00Z' },
+        { id: 'v2', project_id: 'p1', created_at: '2026-12-07T02:00:00Z' },
+      ],
+      restore: { ...PROJECT, scene: restoredScene },
+    })
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(await screen.findByTestId('version-panel')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Restore' })).toHaveLength(2)
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Restore' })[0])
+
+    await waitFor(() => expect(canvas.scene).toEqual(restoredScene))
+    // The panel reloads so the pre-restore snapshot shows up.
+    const restoreCalls = fetchMock.mock.calls.filter(
+      ([url, init]) =>
+        (init as RequestInit)?.method === 'POST' && (url as string).endsWith('/restore'),
+    )
+    expect(restoreCalls).toHaveLength(1)
+    expect(restoreCalls[0][0]).toContain('/versions/v1/restore')
+  })
+
+  it('surfaces a failed restore without losing the panel', async () => {
+    versionRoutes(fetchMock, {
+      versions: [{ id: 'v1', project_id: 'p1', created_at: '2026-12-07T01:00:00Z' }],
+    })
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/restore')) {
+        return Promise.resolve(jsonResponse(404, { detail: 'Version not found' }))
+      }
+      if (url.endsWith('/versions')) {
+        return Promise.resolve(
+          jsonResponse(200, [{ id: 'v1', project_id: 'p1', created_at: '2026-12-07T01:00:00Z' }]),
+        )
+      }
+      return Promise.resolve(jsonResponse(200, PROJECT))
+    })
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Version not found')
+    expect(screen.getByTestId('version-panel')).toBeInTheDocument()
+    expect(canvas.scene).toEqual(PROJECT.scene) // untouched
   })
 })
