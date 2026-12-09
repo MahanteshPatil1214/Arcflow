@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
+from app.api.diagrams import router as diagrams_router
 from app.api.health import router as health_router
 from app.api.libraries import router as libraries_router
 from app.api.projects import router as projects_router
@@ -23,3 +24,4 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(libraries_router)
 app.include_router(projects_router)
+app.include_router(diagrams_router)

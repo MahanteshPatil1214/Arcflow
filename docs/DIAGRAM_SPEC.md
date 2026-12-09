@@ -230,9 +230,11 @@ coordinates. The layout service assigns `x/y/w/h`:
 
 The result is stable: equal inputs produce equal coordinates.
 
-`POST /diagrams/parse` takes `{ "source": "..." }` and returns
-`{ "elements": [...] }` — the positioned diagram, ready to drop onto the
-canvas — or `{ "errors": [{ "line": n, "code": "...", "message": "..." }] }`.
+`POST /diagrams/parse` takes `{ "source": "..." }` (up to 100 000 characters)
+and returns `{ "elements": [...] }` — the positioned diagram, ready to drop
+onto the canvas — or, with **HTTP 422**,
+`{ "errors": [{ "line": n, "code": "...", "message": "..." }] }`. The route
+requires a session: the editor is authenticated, and parsing is real work.
 
 ### Element output
 
