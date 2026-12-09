@@ -171,7 +171,7 @@ line-oriented — one statement per line:
 group backend  label: "Backend"
 node api   API Gateway   group: backend
 node db    label: "PostgreSQL"  shape: cylinder
-node ddb   icon: aws-dynamodb  label: "DynamoDB"
+node ddb   icon: aws/database  label: "DynamoDB"
 edge api -> db  queries
 style service  fill: "#dbeafe"  stroke: "#2563eb"
 node legacy  label: "Old Billing"  style: service

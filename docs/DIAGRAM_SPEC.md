@@ -19,8 +19,10 @@ error is reported with the 1-based line number that caused it.
 - **Encoding:** UTF-8.
 - **Statements:** one per line. Blank lines and lines whose first
   non-whitespace characters are `//` are ignored.
-- **Identifiers:** `[A-Za-z_][A-Za-z0-9_-]*` — a node id, group id, or style
-  name. Ids are case-sensitive and unique within a document.
+- **Identifiers:** `[A-Za-z_][A-Za-z0-9_/-]*` ending in a letter or digit —
+  a node id, group id, style name, or catalog id. Ids are case-sensitive and
+  unique within a document; `/` exists so catalog ids work unquoted
+  (`icon: flowchart/decision`).
 - **Strings:** double-quoted, with `\"` for a literal quote and `\\` for a
   literal backslash: `"He said \"hi\""`.
 - **Numbers:** decimal, optional leading `-`, optional fraction:
@@ -49,20 +51,20 @@ error. The optional label after the id is shorthand for `label:`:
 node api       API Gateway
 node db        label: "PostgreSQL"  shape: cylinder
 node cache     shape: ellipse  fill: "#fef3c7"
-node ddb       icon: aws-dynamodb  label: "DynamoDB"
+node ddb       icon: aws/database  label: "DynamoDB"
 ```
 
-| Key      | Type                                           | Default       | Notes                                                                     |
-| -------- | ---------------------------------------------- | ------------- | ------------------------------------------------------------------------- |
-| `label`  | string                                         | the id        | text drawn inside the node                                                |
-| `shape`  | `rect` \| `ellipse` \| `diamond` \| `cylinder` | `rect`        | maps to a canvas element type                                             |
-| `icon`   | symbol id                                      | —             | render this catalog symbol instead of a plain shape (e.g. `aws-dynamodb`) |
-| `fill`   | color                                          | theme default | background color                                                          |
-| `stroke` | color                                          | theme default | border color                                                              |
-| `width`  | number                                         | auto (label)  | fixed width in scene units                                                |
-| `height` | number                                         | auto (label)  | fixed height in scene units                                               |
-| `group`  | group id                                       | —             | shorthand for `in <node> <group>` (see §5)                                |
-| `style`  | style name                                     | —             | apply a named style (see §6)                                              |
+| Key      | Type                                           | Default       | Notes                                                                           |
+| -------- | ---------------------------------------------- | ------------- | ------------------------------------------------------------------------------- |
+| `label`  | string                                         | the id        | text drawn inside the node                                                      |
+| `shape`  | `rect` \| `ellipse` \| `diamond` \| `cylinder` | `rect`        | maps to a canvas element type                                                   |
+| `icon`   | symbol id                                      | —             | render this catalog symbol instead of a plain shape (e.g. `flowchart/decision`) |
+| `fill`   | color                                          | theme default | background color                                                                |
+| `stroke` | color                                          | theme default | border color                                                                    |
+| `width`  | number                                         | auto (label)  | fixed width in scene units                                                      |
+| `height` | number                                         | auto (label)  | fixed height in scene units                                                     |
+| `group`  | group id                                       | —             | shorthand for `in <node> <group>` (see §5)                                      |
+| `style`  | style name                                     | —             | apply a named style (see §6)                                                    |
 
 A node with no `width`/`height` is sized from its label using the same
 measurement the canvas uses, with a minimum of `120 × 48` scene units.
@@ -228,9 +230,33 @@ coordinates. The layout service assigns `x/y/w/h`:
 
 The result is stable: equal inputs produce equal coordinates.
 
-`POST /diagrams/parse` takes `{ "source": "..." }` and returns the positioned
-diagram — elements ready to drop onto the canvas — or
-`{ "errors": [{ "line": n, "code": "...", "message": "..." }] }`.
+`POST /diagrams/parse` takes `{ "source": "..." }` and returns
+`{ "elements": [...] }` — the positioned diagram, ready to drop onto the
+canvas — or `{ "errors": [{ "line": n, "code": "...", "message": "..." }] }`.
+
+### Element output
+
+Elements come back in render order: group backgrounds first, then nodes,
+then edges and their labels. Each carries a full canvas style object
+(`stroke`, `fill`, `strokeWidth`, `opacity`, `fontFamily`, `fontSize`,
+`textAlign`); named styles are merged first and explicit keys win (§6).
+
+- **Groups** — `kind: "group"`, `type: "rectangle"`, the bounding box of
+  every member plus `padding`, `text` = label, `groupId` = the group's own id.
+- **Nodes** — `kind: "node"`, `type` from `shape` (`cylinder` renders as
+  `rectangle`; the canvas has no cylinder shape) or `symbol` when `icon` is
+  set, with `symbolId` and the catalog's `svg`, `text` = label, and `groupId`
+  when the node belongs to a group.
+- **Edges** — `kind: "edge"`, `type: "arrow"`, with `from`/`to` points and
+  `fromId`/`toId` bindings to the endpoint nodes. A `bidirectional` edge is
+  emitted as two opposed arrows, and `pattern` rides along as metadata — the
+  v0.1 canvas draws solid lines only.
+- **Edge labels** — `kind: "edge-label"`, a text element at the edge
+  midpoint (canvas arrows do not draw text themselves).
+
+Sizing mirrors the canvas measurement: `w = max(120, textWidth + 40)` and
+`h = max(48, textHeight + 24)`, with glyph width `0.55 × fontSize`,
+line height `1.4 × fontSize` and a default `fontSize` of 16.
 
 ## 10. Errors
 
@@ -240,7 +266,7 @@ Every diagnostic carries a line number and a stable code:
 | ----------- | ----------------------------------------------------------------------------------------- |
 | `E_SYNTAX`  | unexpected token, missing required field, or unknown key                                  |
 | `E_DUP_ID`  | node/group/style id declared twice, a repeated key, or a second `in` for the same subject |
-| `E_UNKNOWN` | edge endpoint, group, or style not declared                                               |
+| `E_UNKNOWN` | edge endpoint, group, style, or icon not declared                                         |
 | `E_CYCLE`   | group containment cycle                                                                   |
 | `E_TYPE`    | value has the wrong type (e.g. `width: "tall"`, bad color, bad enum)                      |
 
