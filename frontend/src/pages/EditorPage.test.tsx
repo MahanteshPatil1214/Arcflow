@@ -265,4 +265,129 @@ describe('EditorPage', () => {
     expect(screen.getByTestId('version-panel')).toBeInTheDocument()
     expect(canvas.scene).toEqual(PROJECT.scene) // untouched
   })
+
+  /** One node as the parse endpoint returns it, ready for the preview. */
+  const PREVIEW_NODE = {
+    id: 'a',
+    type: 'rectangle',
+    x: 0,
+    y: 0,
+    w: 160,
+    h: 48,
+    rotation: 0,
+    text: 'API Gateway',
+    style: {
+      stroke: '#0f172a',
+      fill: '#ffffff',
+      strokeWidth: 2,
+      opacity: 1,
+      fontFamily: 'system-ui',
+      fontSize: 16,
+      textAlign: 'center',
+    },
+  }
+
+  /** Routes POST /diagrams/parse on top of the plain project GET. */
+  function withParseRoute(elements: unknown[]) {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/diagrams/parse')) {
+        return Promise.resolve(jsonResponse(200, { elements }))
+      }
+      return Promise.resolve(jsonResponse(200, PROJECT))
+    })
+  }
+
+  it('opens the split-pane code view over the still-mounted canvas', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+    expect(screen.queryByTestId('code-panel')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('open-code'))
+
+    expect(await screen.findByTestId('code-panel')).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toBeInTheDocument() // the source editor
+    expect(screen.getByTestId('dsl-preview')).toBeInTheDocument()
+    // The canvas stays mounted underneath so closing cannot lose edits.
+    expect(screen.getByTestId('canvas')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTestId('close-code'))
+    expect(screen.queryByTestId('code-panel')).not.toBeInTheDocument()
+    expect(screen.getByTestId('canvas')).toBeInTheDocument()
+  })
+
+  it('renders the parse result into the preview while typing', async () => {
+    withParseRoute([PREVIEW_NODE])
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-code'))
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('node a API Gateway')
+
+    const preview = await screen.findByTestId('dsl-preview')
+    await waitFor(() => expect(preview).toHaveAttribute('data-element-count', '1'), {
+      timeout: 4000,
+    })
+    expect(preview).toHaveTextContent('API Gateway')
+
+    const parseCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        (init as RequestInit)?.method === 'POST' && (url as string).endsWith('/diagrams/parse'),
+    )
+    expect(parseCall).toBeDefined()
+    const [, init] = parseCall as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ source: 'node a API Gateway' })
+  })
+
+  it('restores the draft when the code view is reopened', async () => {
+    withParseRoute([])
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-code'))
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('node saved Saved')
+    await waitFor(() =>
+      expect(localStorage.getItem('arcflow.dsl.p1')).toContain('node saved Saved'),
+    )
+
+    await user.click(screen.getByTestId('close-code'))
+    await user.click(screen.getByTestId('open-code'))
+
+    expect(screen.getByRole('textbox')).toHaveTextContent('node saved Saved')
+  })
+
+  it('generates the parsed diagram onto the canvas and autosaves it', async () => {
+    withParseRoute([PREVIEW_NODE])
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-code'))
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('node a API Gateway')
+
+    const preview = await screen.findByTestId('dsl-preview')
+    await waitFor(() => expect(preview).toHaveAttribute('data-element-count', '1'), {
+      timeout: 4000,
+    })
+
+    await user.click(screen.getByTestId('generate-to-canvas'))
+
+    // The code view closes and the canvas remounts with the new scene.
+    expect(screen.queryByTestId('code-panel')).not.toBeInTheDocument()
+    await waitFor(() => expect(canvas.scene).toEqual({ elements: [PREVIEW_NODE] }))
+
+    await waitFor(
+      () => expect(screen.getByTestId('save-state')).toHaveTextContent('All changes saved'),
+      { timeout: 4000 },
+    )
+    const patches = patchCalls(fetchMock)
+    expect(patches).toHaveLength(1)
+    const [, init] = patches[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).scene).toEqual({ elements: [PREVIEW_NODE] })
+  })
 })

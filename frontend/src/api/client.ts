@@ -14,11 +14,15 @@ const BASE_URL: string =
 
 export class ApiError extends Error {
   readonly status: number
+  /** Parsed JSON body of the failed response, when there was one — the
+   * diagram endpoint's 422 carries structured diagnostics this way. */
+  readonly body: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.body = body
   }
 }
 
@@ -63,21 +67,23 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, await errorDetail(response))
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      // Non-JSON error body; `body` stays undefined.
+    }
+    throw new ApiError(response.status, errorDetail(body, response.status), body)
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
-/** Pull the FastAPI error body (`{detail: ...}`), falling back to a status line. */
-async function errorDetail(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: unknown }
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // Non-JSON error body; fall through.
-  }
-  return `Request failed (${response.status})`
+/** Pull the FastAPI error message (`{detail: ...}`), falling back to a status line. */
+function errorDetail(body: unknown, status: number): string {
+  const detail = (body as { detail?: unknown } | undefined)?.detail
+  if (typeof detail === 'string') return detail
+  return `Request failed (${status})`
 }
 
 export function register(input: RegisterInput): Promise<User> {

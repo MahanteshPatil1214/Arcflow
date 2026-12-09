@@ -16,7 +16,7 @@ arcflow/
 │   └── app/{api,core,models,schemas,services,parsers}
 ├── docs/
 │   ├── PLAN.md
-│   ├── DSL.md
+│   ├── DIAGRAM_SPEC.md
 │   └── ICON_LICENSES.md
 ├── docker-compose.yml
 └── README.md
@@ -75,38 +75,38 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 The frontend canvas supports infinite pan/zoom, drawing and inline text editing:
 
-| Action | Input |
-|---|---|
-| Pan | Wheel / trackpad scroll, **Space** + drag, middle-button drag, or the Pan tool (**H**) |
-| Zoom | **Ctrl/Cmd** + wheel (zooms at the cursor) |
-| Select tool | **V** |
-| Rectangle / Ellipse / Diamond | **R** / **O** / **D** — drag to draw |
-| Line / Arrow / Freehand | **L** / **A** / **F** — drag to draw |
-| Text | **T** — click to add, double-click any element to edit its label |
-| Back to select | **Escape** |
+| Action                        | Input                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| Pan                           | Wheel / trackpad scroll, **Space** + drag, middle-button drag, or the Pan tool (**H**) |
+| Zoom                          | **Ctrl/Cmd** + wheel (zooms at the cursor)                                             |
+| Select tool                   | **V**                                                                                  |
+| Rectangle / Ellipse / Diamond | **R** / **O** / **D** — drag to draw                                                   |
+| Line / Arrow / Freehand       | **L** / **A** / **F** — drag to draw                                                   |
+| Text                          | **T** — click to add, double-click any element to edit its label                       |
+| Back to select                | **Escape**                                                                             |
 
 Tools can also be switched with the floating toolbar; the active tool is highlighted.
 
 ## Editing (Phase 2)
 
-| Action | Input |
-|---|---|
-| Select | Click an element (Select tool, **V**) |
-| Add / remove from selection | **Shift** + click |
-| Box select | Drag on empty canvas (**Shift** keeps the old selection) |
-| Move | Drag a selected element (moves the whole selection) |
-| Resize | Drag a corner/edge handle (single selection) |
-| Rotate | Drag the round handle above (single selection) |
-| Style panel | Top-right panel edits stroke, fill, width, font and opacity for the selection |
-| Bound connectors | Lines/arrows drawn over a shape attach to its edge and follow it when it moves |
-| Undo / Redo | **Ctrl/Cmd** + **Z** to undo, **Ctrl/Cmd** + **Y** or **Shift** + **Z** to redo |
-| Copy / Paste / Duplicate | **Ctrl/Cmd** + **C** / **V** / **D** (pasted copies get fresh ids, one grid step offset) |
-| Delete | **Delete** or **Backspace** |
-| Group / Ungroup | **Ctrl/Cmd** + **G** / **Ctrl/Cmd** + **Shift** + **G** — clicking a member selects the whole group |
-| Z-order | **Ctrl/Cmd** + **]** / **[** moves a layer up/down; add **Shift** for front/back |
-| Snap to grid | **Ctrl/Cmd** + **'** toggles 10-unit snapping for drawing and moves |
-| Export | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene |
-| Import | **Import JSON** in the file bar replaces the scene with a previously exported JSON file |
+| Action                      | Input                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| Select                      | Click an element (Select tool, **V**)                                                               |
+| Add / remove from selection | **Shift** + click                                                                                   |
+| Box select                  | Drag on empty canvas (**Shift** keeps the old selection)                                            |
+| Move                        | Drag a selected element (moves the whole selection)                                                 |
+| Resize                      | Drag a corner/edge handle (single selection)                                                        |
+| Rotate                      | Drag the round handle above (single selection)                                                      |
+| Style panel                 | Top-right panel edits stroke, fill, width, font and opacity for the selection                       |
+| Bound connectors            | Lines/arrows drawn over a shape attach to its edge and follow it when it moves                      |
+| Undo / Redo                 | **Ctrl/Cmd** + **Z** to undo, **Ctrl/Cmd** + **Y** or **Shift** + **Z** to redo                     |
+| Copy / Paste / Duplicate    | **Ctrl/Cmd** + **C** / **V** / **D** (pasted copies get fresh ids, one grid step offset)            |
+| Delete                      | **Delete** or **Backspace**                                                                         |
+| Group / Ungroup             | **Ctrl/Cmd** + **G** / **Ctrl/Cmd** + **Shift** + **G** — clicking a member selects the whole group |
+| Z-order                     | **Ctrl/Cmd** + **]** / **[** moves a layer up/down; add **Shift** for front/back                    |
+| Snap to grid                | **Ctrl/Cmd** + **'** toggles 10-unit snapping for drawing and moves                                 |
+| Export                      | **Export PNG** / **Export SVG** / **Export JSON** in the top-left file bar downloads the scene      |
+| Import                      | **Import JSON** in the file bar replaces the scene with a previously exported JSON file             |
 
 ## Symbols (Phase 3)
 
@@ -118,12 +118,12 @@ attributes), cloud sections for **AWS**, **Azure**, **Google Cloud**,
 [docs/ICON_LICENSES.md](docs/ICON_LICENSES.md)), plus a small **Basics**
 set.
 
-| Action | Input |
-|---|---|
-| Browse | Symbols are grouped into sections by category |
-| Search | Type in the sidebar's search box — matches names, tags and categories |
-| General icons | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
-| Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point) |
+| Action         | Input                                                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Browse         | Symbols are grouped into sections by category                                                                                       |
+| Search         | Type in the sidebar's search box — matches names, tags and categories                                                               |
+| General icons  | A search also covers the Lucide icon library (1000+ icons) under an **Icons** section; the icon data is lazy-loaded on first search |
+| Place a symbol | Drag it from the sidebar onto the canvas (the symbol is centred on the drop point)                                                  |
 
 The catalog itself is served by the API (`GET /libraries/symbols`); the
 editor fetches it when the sidebar opens and falls back to its bundled copy
@@ -135,17 +135,17 @@ Sign in or create an account at `/login` / `/register`; the dashboard at
 `/projects` manages your diagrams, and opening one loads the editor at
 `/projects/<id>`.
 
-| Action | How |
-|---|---|
-| Register / sign in | `/register` / `/login` (the editor's **Sign in** chip links there) |
-| Create a project | Type a name in the dashboard and press **New project** |
-| Open a project | Click its name on the dashboard |
-| Rename a project | **Rename** → edit inline → **Save** |
-| Duplicate a project | **Duplicate** — copies the scene and thumbnail into a new "(copy)" project |
-| Delete a project | **Delete**, then **Confirm delete** (two-step, no dialog) |
-| Save a version | **Save version** in the editor header snapshots the current state |
-| Restore an old state | **History** → **Restore** on a snapshot |
-| Sign out | The account chip in the top-right corner |
+| Action               | How                                                                        |
+| -------------------- | -------------------------------------------------------------------------- |
+| Register / sign in   | `/register` / `/login` (the editor's **Sign in** chip links there)         |
+| Create a project     | Type a name in the dashboard and press **New project**                     |
+| Open a project       | Click its name on the dashboard                                            |
+| Rename a project     | **Rename** → edit inline → **Save**                                        |
+| Duplicate a project  | **Duplicate** — copies the scene and thumbnail into a new "(copy)" project |
+| Delete a project     | **Delete**, then **Confirm delete** (two-step, no dialog)                  |
+| Save a version       | **Save version** in the editor header snapshots the current state          |
+| Restore an old state | **History** → **Restore** on a snapshot                                    |
+| Sign out             | The account chip in the top-right corner                                   |
 
 Every project card shows a **thumbnail**: the last rendered PNG of the scene,
 sent along with each autosave (projects not yet edited show a placeholder).
@@ -153,13 +153,53 @@ sent along with each autosave (projects not yet edited show a placeholder).
 The editor **autosaves**: committed changes are written to the server about a
 second after the last edit (and flushed if you leave the page), so reloading
 always shows your latest saved work. The header indicator reports the state:
-*Unsaved changes* → *Saving…* → *All changes saved* (with **Retry save** if
+_Unsaved changes_ → _Saving…_ → _All changes saved_ (with **Retry save** if
 a save fails).
 
 **Version history** keeps you safe: besides explicit snapshots, the server
 auto-checkpoints the state a save is about to overwrite — at most once every
 five minutes, so autosave never floods the list. Restoring snapshots the state
 it replaces first, so a restore is itself undoable.
+
+## Diagram as code (Phase 5)
+
+A diagram can be written as text and rendered on the canvas. The language is
+line-oriented — one statement per line:
+
+```
+// services
+group backend  label: "Backend"
+node api   API Gateway   group: backend
+node db    label: "PostgreSQL"  shape: cylinder
+node ddb   icon: aws/database  label: "DynamoDB"
+edge api -> db  queries
+style service  fill: "#dbeafe"  stroke: "#2563eb"
+node legacy  label: "Old Billing"  style: service
+client > api > db            // chain shorthand: nodes + edges in one line
+```
+
+Statements are `node`, `edge`, `group`, `in` and `style`, plus the `a > b > c`
+chain shorthand; ids are unique, edges must reference declared nodes (chains
+auto-declare), and no statement carries coordinates — positions come from the
+deterministic auto-layout service. The parser is a Lark grammar on the backend
+(`backend/app/parsers/`) exposed through `POST /diagrams/parse`. The full
+grammar, key reference, layout rules and error codes live in
+[`docs/DIAGRAM_SPEC.md`](docs/DIAGRAM_SPEC.md).
+
+Open **Code** in the editor for a split pane: the source on the left, a live
+preview on the right. Edits are parsed after a short pause and the preview
+updates as you type; while the source is invalid the offending lines are
+marked, each diagnostic is listed with its line number, and the last valid
+rendering stays on screen. The draft is stored per project in the browser, so
+a reload brings the text back.
+
+**Generate to canvas** is the one-way sync from code to canvas (v1): it
+replaces the entire scene with the last diagram that parsed — exactly the one
+shown in the preview — autosaves it (so the state it overwrites is
+checkpointed into version history, like any other save) and returns to the
+canvas. The sync never runs in reverse: canvas edits are not translated back
+into source. The button stays disabled until a diagram has parsed
+successfully.
 
 ## License
 
