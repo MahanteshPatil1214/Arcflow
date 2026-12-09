@@ -359,4 +359,35 @@ describe('EditorPage', () => {
 
     expect(screen.getByRole('textbox')).toHaveTextContent('node saved Saved')
   })
+
+  it('generates the parsed diagram onto the canvas and autosaves it', async () => {
+    withParseRoute([PREVIEW_NODE])
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-code'))
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('node a API Gateway')
+
+    const preview = await screen.findByTestId('dsl-preview')
+    await waitFor(() => expect(preview).toHaveAttribute('data-element-count', '1'), {
+      timeout: 4000,
+    })
+
+    await user.click(screen.getByTestId('generate-to-canvas'))
+
+    // The code view closes and the canvas remounts with the new scene.
+    expect(screen.queryByTestId('code-panel')).not.toBeInTheDocument()
+    await waitFor(() => expect(canvas.scene).toEqual({ elements: [PREVIEW_NODE] }))
+
+    await waitFor(
+      () => expect(screen.getByTestId('save-state')).toHaveTextContent('All changes saved'),
+      { timeout: 4000 },
+    )
+    const patches = patchCalls(fetchMock)
+    expect(patches).toHaveLength(1)
+    const [, init] = patches[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).scene).toEqual({ elements: [PREVIEW_NODE] })
+  })
 })

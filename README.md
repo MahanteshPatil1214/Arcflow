@@ -191,8 +191,15 @@ preview on the right. Edits are parsed after a short pause and the preview
 updates as you type; while the source is invalid the offending lines are
 marked, each diagnostic is listed with its line number, and the last valid
 rendering stays on screen. The draft is stored per project in the browser, so
-a reload brings the text back. Code-to-canvas sync lands in the final Phase 5
-subtask.
+a reload brings the text back.
+
+**Generate to canvas** is the one-way sync from code to canvas (v1): it
+replaces the entire scene with the last diagram that parsed — exactly the one
+shown in the preview — autosaves it (so the state it overwrites is
+checkpointed into version history, like any other save) and returns to the
+canvas. The sync never runs in reverse: canvas edits are not translated back
+into source. The button stays disabled until a diagram has parsed
+successfully.
 
 ## License
 

@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from 'react'
+import type { Element } from '../engine/types'
 import type { DslDiagnostic } from './api'
 import CodeEditor from './CodeEditor'
 import DslPreview from './DslPreview'
@@ -40,9 +41,11 @@ function statusText(parse: LiveParse): string {
 export interface CodePanelProps {
   projectId: string
   onClose: () => void
+  /** One-way sync (Phase 5.6): hand the last valid diagram to the canvas. */
+  onGenerate: (elements: Element[]) => void
 }
 
-export default function CodePanel({ projectId, onClose }: CodePanelProps) {
+export default function CodePanel({ projectId, onClose, onGenerate }: CodePanelProps) {
   const storageKey = `arcflow.dsl.${projectId}`
   const [source, setSource] = useState(() => localStorage.getItem(storageKey) ?? '')
   const parse = useLiveParse(source)
@@ -66,6 +69,20 @@ export default function CodePanel({ projectId, onClose }: CodePanelProps) {
         >
           {statusText(parse)}
         </span>
+        <button
+          type="button"
+          className="header-action generate-action"
+          data-testid="generate-to-canvas"
+          disabled={parse.elements.length === 0}
+          title={
+            parse.elements.length === 0
+              ? 'Nothing to generate yet — the source must parse first'
+              : 'Replace the canvas scene with the last valid diagram'
+          }
+          onClick={() => onGenerate(parse.elements)}
+        >
+          Generate to canvas
+        </button>
       </header>
 
       <div className="code-pane code-source-pane">

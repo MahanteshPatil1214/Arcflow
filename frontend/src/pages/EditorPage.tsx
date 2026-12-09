@@ -102,6 +102,22 @@ export default function EditorPage() {
     [queue],
   )
 
+  /**
+   * One-way code-to-canvas sync (Phase 5.6): the parsed diagram replaces
+   * the whole scene, gets autosaved (the overwritten state is checkpointed
+   * into version history by the usual save path), and the canvas takes over.
+   */
+  const handleGenerate = useCallback(
+    (elements: Element[]) => {
+      const scene = { elements }
+      setProject((current) => (current === null ? current : { ...current, scene }))
+      setCanvasKey((key) => key + 1) // remount the canvas with the new scene
+      queue(elements, generateThumbnail(elements) ?? undefined)
+      setCodeOpen(false)
+    },
+    [queue],
+  )
+
   const handleSaveVersion = useCallback(async () => {
     if (!projectId) return
     setBusy(true)
@@ -202,7 +218,11 @@ export default function EditorPage() {
       <Canvas key={canvasKey} scene={project.scene} onElementsChange={handleElementsChange} />
 
       {codeOpen && projectId && (
-        <CodePanel projectId={projectId} onClose={() => setCodeOpen(false)} />
+        <CodePanel
+          projectId={projectId}
+          onClose={() => setCodeOpen(false)}
+          onGenerate={handleGenerate}
+        />
       )}
 
       {showHistory && (

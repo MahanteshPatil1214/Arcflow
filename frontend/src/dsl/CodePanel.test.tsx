@@ -62,7 +62,7 @@ describe('CodePanel', () => {
   })
 
   it('starts empty with a starter hint instead of a blank pane', () => {
-    render(<CodePanel projectId="p1" onClose={vi.fn()} />)
+    render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={vi.fn()} />)
 
     expect(screen.getByTestId('code-status')).toHaveTextContent('Type to preview')
     expect(screen.getByTestId('dsl-preview')).toHaveTextContent('Nothing to preview yet')
@@ -71,7 +71,7 @@ describe('CodePanel', () => {
 
   it('updates the diagram as you type', async () => {
     mockByContent()
-    render(<CodePanel projectId="p1" onClose={vi.fn()} />)
+    render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={vi.fn()} />)
 
     await typeSource('node a API Gateway')
 
@@ -86,7 +86,7 @@ describe('CodePanel', () => {
 
   it('lists diagnostics and keeps the last valid diagram on screen', async () => {
     mockByContent()
-    render(<CodePanel projectId="p1" onClose={vi.fn()} />)
+    render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={vi.fn()} />)
 
     await typeSource('node a API Gateway')
     const preview = await screen.findByTestId('dsl-preview')
@@ -106,7 +106,7 @@ describe('CodePanel', () => {
 
   it('keeps the draft per project across a reopen', async () => {
     mockByContent()
-    const first = render(<CodePanel projectId="p1" onClose={vi.fn()} />)
+    const first = render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={vi.fn()} />)
 
     await typeSource('node saved Saved')
     await waitFor(() =>
@@ -114,7 +114,7 @@ describe('CodePanel', () => {
     )
     first.unmount()
 
-    render(<CodePanel projectId="p1" onClose={vi.fn()} />)
+    render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={vi.fn()} />)
     expect(screen.getByRole('textbox')).toHaveTextContent('node saved Saved')
     // A restored draft is parsed without waiting for a keystroke.
     await waitFor(() => expect(parseDiagramMock).toHaveBeenCalledWith('node saved Saved'))
@@ -122,10 +122,25 @@ describe('CodePanel', () => {
 
   it('returns to the canvas through the close button', async () => {
     const onClose = vi.fn()
-    render(<CodePanel projectId="p1" onClose={onClose} />)
+    render(<CodePanel projectId="p1" onClose={onClose} onGenerate={vi.fn()} />)
 
     await userEvent.setup().click(screen.getByTestId('close-code'))
 
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers the one-way generate button once a diagram has parsed', async () => {
+    mockByContent()
+    const onGenerate = vi.fn()
+    render(<CodePanel projectId="p1" onClose={vi.fn()} onGenerate={onGenerate} />)
+
+    expect(screen.getByTestId('generate-to-canvas')).toBeDisabled() // nothing parsed yet
+
+    await typeSource('node a API Gateway')
+    expect(await screen.findByText('1 element')).toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByTestId('generate-to-canvas'))
+
+    expect(onGenerate).toHaveBeenCalledWith([NODE])
   })
 })
