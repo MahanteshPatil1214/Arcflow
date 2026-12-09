@@ -217,6 +217,11 @@ problems or output that never parses show as an error with the prompt kept
 for a retry. Closing the panel cancels the outcome — a late reply never
 touches the canvas.
 
+Generation is limited per user: `AI_RATE_LIMIT` requests per sliding minute
+(default 10) and `AI_DAILY_QUOTA` per UTC day (default 100) — over either
+the panel shows the limit message, and the response carries a `Retry-After`
+saying when a retry may succeed.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

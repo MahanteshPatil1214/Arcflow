@@ -17,8 +17,10 @@ from typing import Any
 import anthropic
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.database import get_db
 from app.models.user import User
 from app.parsers import DslError, parse
 from app.schemas.diagram import (
@@ -30,7 +32,7 @@ from app.schemas.diagram import (
     ParseIn,
     ParseOut,
 )
-from app.services import ai, layout
+from app.services import ai, ai_usage, layout
 
 router = APIRouter(prefix="/diagrams", tags=["diagrams"])
 
@@ -92,40 +94,52 @@ def parse_diagram(
     "/generate",
     response_model=GenerateOut,
     responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "description": "Per-user rate limit or daily quota reached"
+        },
         status.HTTP_502_BAD_GATEWAY: {"model": GenerateFailure},
         status.HTTP_503_SERVICE_UNAVAILABLE: {"model": GenerateFailure},
     },
 )
 def generate_diagram(
     payload: GenerateIn,
+    db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> GenerateOut | JSONResponse:
     """Generate DSL source from a prompt, validated by parser and layout."""
     try:
+        ai_usage.ensure_allowed(db, user.id)
+    except ai_usage.AiLimitReached as limit:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": str(limit)},
+            headers={"Retry-After": str(limit.retry_after)},
+        )
+
+    try:
         source, elements = _generate(payload.prompt)
     except ai.AiNotConfigured:
+        # Nothing reached the model, so nothing is counted against the user.
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"detail": "AI generation is not configured", "errors": []},
         )
-    except InvalidAiOutput as error:
+    except (InvalidAiOutput, ai.AiResponseError, anthropic.AnthropicError) as error:
+        # Every other outcome spent model calls — it counts against the quota.
+        ai_usage.record(db, user.id)
+        if isinstance(error, InvalidAiOutput):
+            detail = str(error)
+            errors = [item.model_dump() for item in error.errors]
+        elif isinstance(error, ai.AiResponseError):
+            detail, errors = str(error), []
+        else:
+            # Provider-side failure (rate limit, auth, network): never leak
+            # the upstream message, but say plainly where it came from.
+            detail, errors = "the AI provider request failed", []
         return JSONResponse(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            content={
-                "detail": str(error),
-                "errors": [item.model_dump() for item in error.errors],
-            },
+            content={"detail": detail, "errors": errors},
         )
-    except ai.AiResponseError as error:
-        return JSONResponse(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            content={"detail": str(error), "errors": []},
-        )
-    except anthropic.AnthropicError:
-        # Provider-side failure (rate limit, auth, network): never leak the
-        # upstream message, but say plainly where it came from.
-        return JSONResponse(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            content={"detail": "the AI provider request failed", "errors": []},
-        )
+
+    ai_usage.record(db, user.id)
     return GenerateOut(source=source, elements=elements)

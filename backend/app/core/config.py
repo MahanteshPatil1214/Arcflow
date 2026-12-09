@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5-5"
 
+    # AI generation limits per user (Phase 6.4): a sliding minute window
+    # for bursts plus a UTC-day quota, counted in the `ai_usage` table.
+    ai_rate_limit: int = 10
+    ai_daily_quota: int = 100
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
