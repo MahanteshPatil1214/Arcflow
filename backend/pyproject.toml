@@ -13,6 +13,7 @@ dependencies = [
     "bcrypt>=4.1",
     "email-validator>=2.0",
     "fastapi>=0.115",
+    "lark>=1.2",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.5",
     "pyjwt>=2.8",

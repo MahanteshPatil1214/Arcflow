@@ -171,19 +171,23 @@ line-oriented — one statement per line:
 group backend  label: "Backend"
 node api   API Gateway   group: backend
 node db    label: "PostgreSQL"  shape: cylinder
+node ddb   icon: aws-dynamodb  label: "DynamoDB"
 edge api -> db  queries
 style service  fill: "#dbeafe"  stroke: "#2563eb"
 node legacy  label: "Old Billing"  style: service
+client > api > db            # chain shorthand: nodes + edges in one line
 ```
 
-Statements are `node`, `edge`, `group`, `in` and `style`; ids are unique,
-edges must reference declared nodes, and no statement carries coordinates —
-positions come from the deterministic auto-layout engine. The full grammar,
-key reference, layout rules and error codes live in
+Statements are `node`, `edge`, `group`, `in` and `style`, plus the `a > b > c`
+chain shorthand; ids are unique, edges must reference declared nodes (chains
+auto-declare), and no statement carries coordinates — positions come from the
+deterministic auto-layout service. The parser is a Lark grammar on the backend
+(`backend/app/parsers/`) exposed through `POST /diagrams/parse`. The full
+grammar, key reference, layout rules and error codes live in
 [`docs/DIAGRAM_SPEC.md`](docs/DIAGRAM_SPEC.md).
 
-The parser, split-pane editor and code-to-canvas sync land in the following
-Phase 5 subtasks.
+The split-pane editor, live preview and code-to-canvas sync land in the
+following Phase 5 subtasks.
 
 ## License
 
