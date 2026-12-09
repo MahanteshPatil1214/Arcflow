@@ -201,6 +201,22 @@ canvas. The sync never runs in reverse: canvas edits are not translated back
 into source. The button stays disabled until a diagram has parsed
 successfully.
 
+## AI generation (Phase 6)
+
+Open **AI** in the editor header, describe the diagram and press **Generate
+diagram**. The backend asks Claude for Diagram DSL source, validates it with
+the same parser and layout service as the Code view — retrying with the
+parse error as feedback — and returns the source plus its laid-out picture.
+The result replaces the canvas scene and autosaves, and the source lands in
+the Code view's draft, so **Code** shows exactly what was generated.
+
+The feature needs `ANTHROPIC_API_KEY` in `.env` (see `.env.example`;
+`ANTHROPIC_MODEL` overrides the default model). Failures stay visible in the
+panel: a missing key reports _AI generation is not configured_, and provider
+problems or output that never parses show as an error with the prompt kept
+for a retry. Closing the panel cancels the outcome — a late reply never
+touches the canvas.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

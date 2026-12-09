@@ -18,6 +18,8 @@ import { errorMessage } from '../auth/errorMessage'
 import AccountMenu from '../components/AccountMenu'
 import Canvas from '../engine/Canvas'
 import type { Element } from '../engine/types'
+import AiPanel from '../ai/AiPanel'
+import type { GeneratedDiagram } from '../ai/api'
 import CodePanel from '../dsl/CodePanel'
 import { useAutosave, type SaveStatus } from '../hooks/useAutosave'
 import { generateThumbnail } from '../thumbnails/generateThumbnail'
@@ -61,6 +63,8 @@ export default function EditorPage() {
   // The code view overlays the canvas, which stays mounted underneath so
   // returning to it cannot lose in-progress edits.
   const [codeOpen, setCodeOpen] = useState(false)
+  // The AI prompt panel: mutually exclusive with the code view.
+  const [aiOpen, setAiOpen] = useState(false)
   const [versions, setVersions] = useState<ProjectVersionSummary[] | null>(null)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -103,19 +107,40 @@ export default function EditorPage() {
   )
 
   /**
-   * One-way code-to-canvas sync (Phase 5.6): the parsed diagram replaces
-   * the whole scene, gets autosaved (the overwritten state is checkpointed
-   * into version history by the usual save path), and the canvas takes over.
+   * Replace the canvas scene with a generated diagram (Phases 5.6 and 6.3):
+   * the new scene gets autosaved — the overwritten state is checkpointed
+   * into version history by the usual save path — and the canvas remounts.
    */
-  const handleGenerate = useCallback(
+  const applyGenerated = useCallback(
     (elements: Element[]) => {
       const scene = { elements }
       setProject((current) => (current === null ? current : { ...current, scene }))
       setCanvasKey((key) => key + 1) // remount the canvas with the new scene
       queue(elements, generateThumbnail(elements) ?? undefined)
-      setCodeOpen(false)
     },
     [queue],
+  )
+
+  /** One-way code-to-canvas sync (Phase 5.6): the last valid diagram wins. */
+  const handleGenerate = useCallback(
+    (elements: Element[]) => {
+      applyGenerated(elements)
+      setCodeOpen(false)
+    },
+    [applyGenerated],
+  )
+
+  /**
+   * AI generation (Phase 6.3): the validated source also lands in the Code
+   * view's per-project draft, so opening Code shows exactly what was made.
+   */
+  const handleAiGenerated = useCallback(
+    (diagram: GeneratedDiagram) => {
+      if (projectId) localStorage.setItem(`arcflow.dsl.${projectId}`, diagram.source)
+      applyGenerated(diagram.elements)
+      setAiOpen(false)
+    },
+    [applyGenerated, projectId],
   )
 
   const handleSaveVersion = useCallback(async () => {
@@ -193,9 +218,23 @@ export default function EditorPage() {
           type="button"
           className="header-action"
           data-testid="open-code"
-          onClick={() => setCodeOpen(true)}
+          onClick={() => {
+            setAiOpen(false)
+            setCodeOpen(true)
+          }}
         >
           Code
+        </button>
+        <button
+          type="button"
+          className="header-action"
+          data-testid="open-ai"
+          onClick={() => {
+            setCodeOpen(false)
+            setAiOpen(true)
+          }}
+        >
+          AI
         </button>
         <button
           type="button"
@@ -224,6 +263,8 @@ export default function EditorPage() {
           onGenerate={handleGenerate}
         />
       )}
+
+      {aiOpen && <AiPanel onClose={() => setAiOpen(false)} onGenerated={handleAiGenerated} />}
 
       {showHistory && (
         <aside className="version-panel" data-testid="version-panel">
