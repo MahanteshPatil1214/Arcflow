@@ -175,7 +175,7 @@ node ddb   icon: aws/database  label: "DynamoDB"
 edge api -> db  queries
 style service  fill: "#dbeafe"  stroke: "#2563eb"
 node legacy  label: "Old Billing"  style: service
-client > api > db            # chain shorthand: nodes + edges in one line
+client > api > db            // chain shorthand: nodes + edges in one line
 ```
 
 Statements are `node`, `edge`, `group`, `in` and `style`, plus the `a > b > c`
@@ -186,8 +186,13 @@ deterministic auto-layout service. The parser is a Lark grammar on the backend
 grammar, key reference, layout rules and error codes live in
 [`docs/DIAGRAM_SPEC.md`](docs/DIAGRAM_SPEC.md).
 
-The split-pane editor, live preview and code-to-canvas sync land in the
-following Phase 5 subtasks.
+Open **Code** in the editor for a split pane: the source on the left, a live
+preview on the right. Edits are parsed after a short pause and the preview
+updates as you type; while the source is invalid the offending lines are
+marked, each diagnostic is listed with its line number, and the last valid
+rendering stays on screen. The draft is stored per project in the browser, so
+a reload brings the text back. Code-to-canvas sync lands in the final Phase 5
+subtask.
 
 ## License
 

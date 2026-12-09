@@ -18,6 +18,7 @@ import { errorMessage } from '../auth/errorMessage'
 import AccountMenu from '../components/AccountMenu'
 import Canvas from '../engine/Canvas'
 import type { Element } from '../engine/types'
+import CodePanel from '../dsl/CodePanel'
 import { useAutosave, type SaveStatus } from '../hooks/useAutosave'
 import { generateThumbnail } from '../thumbnails/generateThumbnail'
 
@@ -57,6 +58,9 @@ export default function EditorPage() {
   const [canvasKey, setCanvasKey] = useState(0)
 
   const [showHistory, setShowHistory] = useState(false)
+  // The code view overlays the canvas, which stays mounted underneath so
+  // returning to it cannot lose in-progress edits.
+  const [codeOpen, setCodeOpen] = useState(false)
   const [versions, setVersions] = useState<ProjectVersionSummary[] | null>(null)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -172,6 +176,14 @@ export default function EditorPage() {
         <button
           type="button"
           className="header-action"
+          data-testid="open-code"
+          onClick={() => setCodeOpen(true)}
+        >
+          Code
+        </button>
+        <button
+          type="button"
+          className="header-action"
           aria-expanded={showHistory}
           onClick={() => {
             if (showHistory) {
@@ -188,6 +200,10 @@ export default function EditorPage() {
       </header>
 
       <Canvas key={canvasKey} scene={project.scene} onElementsChange={handleElementsChange} />
+
+      {codeOpen && projectId && (
+        <CodePanel projectId={projectId} onClose={() => setCodeOpen(false)} />
+      )}
 
       {showHistory && (
         <aside className="version-panel" data-testid="version-panel">

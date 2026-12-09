@@ -745,3 +745,142 @@ body {
   font-size: 11px;
   color: #94a3b8;
 }
+
+/* --- Code view: split-pane editor with live preview (Phase 5.5) --- */
+
+.code-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #f8fafc;
+}
+
+.code-panel-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.code-panel-header h2 {
+  margin: 0;
+  font-size: 14px;
+  color: #0f172a;
+}
+
+.code-status {
+  margin-left: auto;
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.code-status-valid {
+  color: #15803d;
+}
+
+.code-status-invalid,
+.code-status-failed {
+  color: #b91c1c;
+}
+
+.code-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+}
+
+.code-preview-pane {
+  border-left: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.code-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.code-editor .cm-editor {
+  height: 100%;
+}
+
+/* Lines the parser reported an error on (spec §10). */
+.cm-dsl-error {
+  background: #fee2e2;
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.code-diagnostics {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: #fef2f2;
+  border-top: 1px solid #fecaca;
+  font-size: 12px;
+  color: #b91c1c;
+  max-height: 40%;
+  overflow-y: auto;
+}
+
+.code-diagnostics li + li {
+  margin-top: 4px;
+}
+
+.dsl-preview {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.dsl-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.dsl-preview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #64748b;
+  text-align: center;
+}
+
+.dsl-preview-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.dsl-preview-empty pre {
+  margin: 0;
+  padding: 8px 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #334155;
+  text-align: left;
+}
