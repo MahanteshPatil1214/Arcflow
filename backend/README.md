@@ -34,6 +34,8 @@ Run these from `backend/`:
 | `GET /projects/{id}/versions` | Version history, newest first (headers only, no scenes) |
 | `POST /projects/{id}/versions` | Snapshot the current scene → 201 |
 | `POST /projects/{id}/versions/{vid}/restore` | Load a snapshot back → 200 with the restored scene |
+| `POST /diagrams/parse` | Parse DSL source → positioned elements, or 422 with `errors` (spec §9) |
+| `POST /diagrams/generate` | LLM turns a `prompt` into DSL source, validated via the parser (502/503 on failure) |
 
 Scene PATCHes auto-checkpoint the state they overwrite at most once every
 `VERSION_INTERVAL_MINUTES` (5); a restore snapshots the replaced state first,
@@ -45,6 +47,11 @@ generates a random per-process key, so no signing key is ever committed).
 
 CORS: browser origins are listed in `CORS_ORIGINS` (comma-separated or a JSON
 array; defaults to the Vite dev server, `http://localhost:5173`).
+
+AI generation (`POST /diagrams/generate`) needs `ANTHROPIC_API_KEY` in the
+environment (`.env.example` documents it); without a key the endpoint
+answers 503 instead of failing at startup. `ANTHROPIC_MODEL` overrides the
+default Claude model.
 
 The symbol catalog is `app/libraries/symbols.json`, exported from the
 frontend's authored sets (`frontend/src/symbols`); a frontend test fails if
