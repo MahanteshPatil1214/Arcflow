@@ -390,4 +390,65 @@ describe('EditorPage', () => {
     const [, init] = patches[0] as [string, RequestInit]
     expect(JSON.parse(init.body as string).scene).toEqual({ elements: [PREVIEW_NODE] })
   })
+
+  /** Routes POST /diagrams/generate on top of the plain project GET. */
+  function withGenerateRoute(body: unknown, status = 200) {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'POST' && url.endsWith('/diagrams/generate')) {
+        return Promise.resolve(jsonResponse(status, body))
+      }
+      return Promise.resolve(jsonResponse(200, PROJECT))
+    })
+  }
+
+  it('creates a diagram from an AI prompt and autosaves it', async () => {
+    withGenerateRoute({ source: 'node a API Gateway', elements: [PREVIEW_NODE] })
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-ai'))
+    expect(await screen.findByTestId('ai-panel')).toBeInTheDocument()
+
+    await user.type(screen.getByTestId('ai-prompt'), 'an api gateway')
+    await user.click(screen.getByTestId('generate-ai'))
+
+    // The canvas remounts with the generated scene and the panel closes.
+    await waitFor(() => expect(canvas.scene).toEqual({ elements: [PREVIEW_NODE] }))
+    expect(screen.queryByTestId('ai-panel')).not.toBeInTheDocument()
+    // The generated source becomes the Code view's draft.
+    expect(localStorage.getItem('arcflow.dsl.p1')).toBe('node a API Gateway')
+    await waitFor(
+      () => expect(screen.getByTestId('save-state')).toHaveTextContent('All changes saved'),
+      { timeout: 4000 },
+    )
+    const patches = patchCalls(fetchMock)
+    expect(patches).toHaveLength(1)
+    const [, patchInit] = patches[0] as [string, RequestInit]
+    expect(JSON.parse(patchInit.body as string).scene).toEqual({ elements: [PREVIEW_NODE] })
+
+    const generate = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        (init as RequestInit)?.method === 'POST' && (url as string).endsWith('/diagrams/generate'),
+    )
+    expect(generate).toBeDefined()
+    const [, generateInit] = generate as [string, RequestInit]
+    expect(JSON.parse(generateInit.body as string)).toEqual({ prompt: 'an api gateway' })
+  })
+
+  it('keeps the canvas untouched when generation fails', async () => {
+    withGenerateRoute({ detail: 'AI generation is not configured', errors: [] }, 503)
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-ai'))
+    await user.type(await screen.findByTestId('ai-prompt'), 'an api gateway')
+    await user.click(screen.getByTestId('generate-ai'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('AI generation is not configured')
+    expect(screen.getByTestId('ai-panel')).toBeInTheDocument()
+    expect(canvas.scene).toEqual(PROJECT.scene) // untouched
+    expect(patchCalls(fetchMock)).toHaveLength(0)
+  })
 })

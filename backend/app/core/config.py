@@ -49,6 +49,18 @@ class Settings(BaseSettings):
     # Browser origins allowed by CORS (the Vite dev server by default).
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Anthropic API for AI diagram generation (Phase 6). The key lives only
+    # in the environment (`.env`, see .env.example) and is never committed;
+    # when it is unset the AI features answer "not configured" instead of
+    # failing at import time.
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-sonnet-5-5"
+
+    # AI generation limits per user (Phase 6.4): a sliding minute window
+    # for bursts plus a UTC-day quota, counted in the `ai_usage` table.
+    ai_rate_limit: int = 10
+    ai_daily_quota: int = 100
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
