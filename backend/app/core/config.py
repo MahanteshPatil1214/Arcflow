@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     ai_rate_limit: int = 10
     ai_daily_quota: int = 100
 
+    # Collaboration sockets (Phase 7.1): how often the server pings each
+    # connection so idle proxies and dead peers drop cleanly.
+    ws_heartbeat_seconds: float = 30.0
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:

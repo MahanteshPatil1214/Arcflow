@@ -1,0 +1,49 @@
+"""In-memory WebSocket rooms: one set of sockets per project (Phase 7.1).
+
+Connections are tracked per project so a message can be sent to everyone
+editing the same document. The hub is deliberately process-local: document
+state is persisted separately (Phase 7.5), and cross-instance fan-out is
+out of scope for v1.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from fastapi import WebSocket
+
+
+class RoomHub:
+    """Which sockets are in which project room, with empty rooms dropped."""
+
+    def __init__(self) -> None:
+        self._rooms: dict[str, set[WebSocket]] = defaultdict(set)
+
+    def join(self, project_id: str, socket: WebSocket) -> None:
+        """Put a socket into the project's room (idempotent)."""
+        self._rooms[project_id].add(socket)
+
+    def leave(self, project_id: str, socket: WebSocket) -> None:
+        """Remove a socket; forget the room once its last member is gone."""
+        room = self._rooms.get(project_id)
+        if room is None:
+            return
+        room.discard(socket)
+        if not room:
+            del self._rooms[project_id]
+
+    def members(self, project_id: str) -> set[WebSocket]:
+        """A copy of the room's current membership."""
+        return set(self._rooms.get(project_id, ()))
+
+    def room_count(self) -> int:
+        """How many non-empty rooms exist (diagnostics and tests)."""
+        return len(self._rooms)
+
+    def clear(self) -> None:
+        """Drop every room (test isolation)."""
+        self._rooms.clear()
+
+
+# One hub per process: every request handler in this worker shares it.
+hub = RoomHub()

@@ -18,24 +18,25 @@ Run these from `backend/`:
 
 ## API
 
-| Endpoint                                     | Description                                                                         |
-| -------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `GET /health`                                | Liveness probe                                                                      |
-| `GET /libraries/symbols`                     | The symbol catalog: `{ sets: [{ category, symbols: [...] }] }` (public)             |
-| `POST /auth/register`                        | Create an account (`email`, `password` ≥ 8 chars, optional `full_name`) → 201       |
-| `POST /auth/login`                           | Exchange credentials for a bearer token (`401` on bad credentials)                  |
-| `GET /auth/me`                               | The authenticated user (`Authorization: Bearer <token>`)                            |
-| `POST /projects`                             | Create a project (`name`) → 201 with an empty scene                                 |
-| `GET /projects`                              | The current user's projects, most recently updated first (no scenes)                |
-| `GET /projects/{id}`                         | One project including its `scene` (owner only, otherwise 404)                       |
-| `PATCH /projects/{id}`                       | Update `name`, `scene` and/or `thumbnail` (owner only) — drives autosave            |
-| `DELETE /projects/{id}`                      | Delete a project (owner only) → 204                                                 |
-| `POST /projects/{id}/duplicate`              | Copy a project (scene + thumbnail) → 201                                            |
-| `GET /projects/{id}/versions`                | Version history, newest first (headers only, no scenes)                             |
-| `POST /projects/{id}/versions`               | Snapshot the current scene → 201                                                    |
-| `POST /projects/{id}/versions/{vid}/restore` | Load a snapshot back → 200 with the restored scene                                  |
-| `POST /diagrams/parse`                       | Parse DSL source → positioned elements, or 422 with `errors` (spec §9)              |
-| `POST /diagrams/generate`                    | LLM turns a `prompt` into DSL source, validated via the parser (502/503 on failure) |
+| Endpoint                                     | Description                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET /health`                                | Liveness probe                                                                       |
+| `GET /libraries/symbols`                     | The symbol catalog: `{ sets: [{ category, symbols: [...] }] }` (public)              |
+| `POST /auth/register`                        | Create an account (`email`, `password` ≥ 8 chars, optional `full_name`) → 201        |
+| `POST /auth/login`                           | Exchange credentials for a bearer token (`401` on bad credentials)                   |
+| `GET /auth/me`                               | The authenticated user (`Authorization: Bearer <token>`)                             |
+| `POST /projects`                             | Create a project (`name`) → 201 with an empty scene                                  |
+| `GET /projects`                              | The current user's projects, most recently updated first (no scenes)                 |
+| `GET /projects/{id}`                         | One project including its `scene` (owner only, otherwise 404)                        |
+| `PATCH /projects/{id}`                       | Update `name`, `scene` and/or `thumbnail` (owner only) — drives autosave             |
+| `DELETE /projects/{id}`                      | Delete a project (owner only) → 204                                                  |
+| `POST /projects/{id}/duplicate`              | Copy a project (scene + thumbnail) → 201                                             |
+| `GET /projects/{id}/versions`                | Version history, newest first (headers only, no scenes)                              |
+| `POST /projects/{id}/versions`               | Snapshot the current scene → 201                                                     |
+| `POST /projects/{id}/versions/{vid}/restore` | Load a snapshot back → 200 with the restored scene                                   |
+| `POST /diagrams/parse`                       | Parse DSL source → positioned elements, or 422 with `errors` (spec §9)               |
+| `POST /diagrams/generate`                    | LLM turns a `prompt` into DSL source, validated via the parser (502/503 on failure)  |
+| `WS /ws/projects/{id}`                       | Collaboration socket: welcome + heartbeat, JWT via `?token=`, owner only (4401/4404) |
 
 Scene PATCHes auto-checkpoint the state they overwrite at most once every
 `VERSION_INTERVAL_MINUTES` (5); a restore snapshots the replaced state first,

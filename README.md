@@ -222,6 +222,16 @@ Generation is limited per user: `AI_RATE_LIMIT` requests per sliding minute
 the panel shows the limit message, and the response carries a `Retry-After`
 saying when a retry may succeed.
 
+## Real-time collaboration (Phase 7)
+
+Every open editor can hold a WebSocket to `WS /ws/projects/<id>` — the same
+JWT the REST API uses, passed as `?token=` because browsers cannot set an
+Authorization header on a socket. The server welcomes each connection, keeps
+it alive with a heartbeat ping (`WS_HEARTBEAT_SECONDS`, default 30) and
+tracks one room per project: a socket that fails auth or does not own the
+project is closed with 4401/4404 and never joins a room. The rooms are the
+foundation for live syncing, presence and sharing.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
