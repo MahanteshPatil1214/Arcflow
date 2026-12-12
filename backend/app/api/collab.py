@@ -11,11 +11,19 @@ Protocol (JSON text frames):
   client -> server  {"type": "pong"}                (heartbeat reply)
   client -> server  {"type": "ping"} -> {"type": "pong"}
 
-Binary frames are reserved for Yjs updates (Phase 7.2). Rejected
-connections are accepted first and then closed with an application close
-code (4401 auth, 4404 unknown-or-foreign project) so the client can tell
-why, mirroring the REST rule that a foreign project looks like a missing
-one.
+Binary frames carry the Yjs sync and awareness protocols (Phase 7.2),
+framed exactly like y-websocket: `[type][subtype][varint][payload]` where
+type 0 is sync (subtypes 0..2 = step1, step2, update) and type 1 is
+awareness. The server opens the handshake with a sync step1 right after
+the welcome. Sync frames are applied to the project's shared document and
+update-carrying frames are relayed to the rest of the room; awareness
+frames are relayed verbatim. A malformed frame is dropped without
+killing the socket.
+
+Rejected connections are accepted first and then closed with an
+application close code (4401 auth, 4404 unknown-or-foreign project) so
+the client can tell why, mirroring the REST rule that a foreign project
+looks like a missing one.
 """
 
 import asyncio
@@ -25,6 +33,12 @@ from typing import Any
 
 import jwt
 from fastapi import APIRouter, Depends, Query, WebSocket
+from pycrdt import (
+    YMessageType,
+    YSyncMessageType,
+    create_sync_message,
+    handle_sync_message,
+)
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -32,6 +46,7 @@ from app.core.database import get_db
 from app.core.security import decode_token
 from app.models.project import Project
 from app.models.user import User
+from app.services.collab_docs import get_doc
 from app.services.rooms import hub
 
 router = APIRouter(tags=["collab"])
@@ -69,21 +84,58 @@ async def _heartbeat(socket: WebSocket) -> None:
             return
 
 
-async def _listen(socket: WebSocket) -> None:
-    """Read frames until the peer goes away; control frames only for now."""
+async def _listen(project_id: str, socket: WebSocket) -> None:
+    """Read frames until the peer goes away; control and sync frames only."""
     while True:
         message = await socket.receive()
         if message["type"] == "websocket.disconnect":
             return
+        payload = message.get("bytes")
+        if payload is not None:
+            try:
+                await _sync(project_id, socket, payload)
+            except Exception:  # a malformed frame must not kill the socket
+                continue
+            continue
         text = message.get("text")
         if text is None:
-            continue  # binary frames arrive with the Yjs sync (Phase 7.2)
+            continue
         try:
             control = json.loads(text)
         except ValueError:
             continue  # a malformed control frame must not kill the socket
         if isinstance(control, dict) and control.get("type") == "ping":
             await _send(socket, {"type": "pong"})
+
+
+# Sync subtypes whose payload is an update worth relaying to the room
+# (step2 and update); step1 only asks for state and gets a direct reply.
+_FORWARDABLE = {YSyncMessageType.SYNC_STEP2, YSyncMessageType.SYNC_UPDATE}
+
+
+async def _relay(project_id: str, sender: WebSocket, frame: bytes) -> None:
+    """Send a frame to every other socket in the room, skipping dead peers."""
+    for peer in hub.others(project_id, sender):
+        with contextlib.suppress(Exception):
+            await peer.send_bytes(frame)
+
+
+async def _sync(project_id: str, socket: WebSocket, frame: bytes) -> None:
+    """Apply one binary frame to the project's shared document and relay it."""
+    if not frame:
+        return
+    kind = frame[0]
+    if kind == YMessageType.AWARENESS:
+        await _relay(project_id, socket, frame)  # presence: relay verbatim
+        return
+    if kind != YMessageType.SYNC:
+        return  # unknown message type: drop it
+    reply = handle_sync_message(frame[1:], get_doc(project_id))
+    if reply is not None:
+        with contextlib.suppress(Exception):
+            await socket.send_bytes(reply)
+    if len(frame) > 1 and frame[1] in _FORWARDABLE:
+        await _relay(project_id, socket, frame)
 
 
 @router.websocket("/ws/projects/{project_id}")
@@ -114,12 +166,17 @@ async def project_socket(
             websocket,
             {"type": "welcome", "project_id": project_id, "user_id": user.id},
         )
+        # Open the Yjs handshake: this state vector makes the client reply
+        # with everything the server is missing (Phase 7.2).
+        with contextlib.suppress(Exception):
+            await websocket.send_bytes(create_sync_message(get_doc(project_id)))
         beat = asyncio.create_task(_heartbeat(websocket))
         try:
-            await _listen(websocket)
+            await _listen(project_id, websocket)
         finally:
             beat.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await beat
     finally:
         hub.leave(project_id, websocket)
+

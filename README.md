@@ -11,9 +11,9 @@ A diagram and whiteboard application (Eraser.io / Excalidraw style) built from s
 ```
 arcflow/
 ├── frontend/            # Vite + TS + React (UI) + Canvas engine
-│   └── src/{engine,tools,shapes,ui,store,api}
+│   └── src/{pages,engine,tools,shapes,symbols,collab,ai,dsl,api}
 ├── backend/             # FastAPI
-│   └── app/{api,core,models,schemas,services,parsers}
+│   └── app/{api,core,libraries,models,schemas,services,parsers}
 ├── docs/
 │   ├── PLAN.md
 │   ├── DIAGRAM_SPEC.md
@@ -229,8 +229,18 @@ JWT the REST API uses, passed as `?token=` because browsers cannot set an
 Authorization header on a socket. The server welcomes each connection, keeps
 it alive with a heartbeat ping (`WS_HEARTBEAT_SECONDS`, default 30) and
 tracks one room per project: a socket that fails auth or does not own the
-project is closed with 4401/4404 and never joins a room. The rooms are the
-foundation for live syncing, presence and sharing.
+project is closed with 4401/4404 and never joins a room.
+
+Edits then sync live: the scene is a Yjs document (`yjs` in the browser,
+`pycrdt` on the server) spoken over the socket in the y-websocket wire
+format — `[type][subtype][varint][payload]`, type 0 sync and type 1
+awareness. The server opens each handshake with a sync step1, applies
+incoming updates to the project's shared document and relays them to the
+rest of the room, so a shape drawn in one browser appears in every other
+browser on that project. The CRDT merges concurrent edits per element —
+adds and edits from two browsers at once all survive — and awareness
+frames (the presence layer of Phase 7.3) ride the same socket. The
+shared document lives in memory for now; Phase 7.5 persists it.
 
 ## License
 

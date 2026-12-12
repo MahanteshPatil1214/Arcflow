@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
@@ -106,6 +106,12 @@ function isTypingTarget(): boolean {
 interface CanvasProps {
   /** Initial elements; defaults to the Phase 1 demo scene. */
   scene?: Scene
+  /**
+   * Elements pushed in from outside (Phase 7.2 collab sync): replaces the
+   * current scene without recording local history or echoing back to the
+   * writer. `null`/undefined means "nothing to apply".
+   */
+  syncedElements?: Element[] | null
   /** Called whenever a drawn element has been committed. */
   onElementsChange?: (elements: Element[]) => void
   /** Called whenever the selection changes (also on clear). */
@@ -157,6 +163,7 @@ interface EditingState {
  */
 export default function Canvas({
   scene = demoScene,
+  syncedElements,
   onElementsChange,
   onSelectionChange,
 }: CanvasProps) {
@@ -180,6 +187,17 @@ export default function Canvas({
   const [camera, setCamera] = useState<Camera>(initialCamera)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [elements, setElements] = useState<Element[]>(scene.elements)
+  /**
+   * A scene from another browser (collab sync, Phase 7.2) is adopted
+   * during render — React's documented alternative to a setState-in-effect:
+   * the identity guard makes it a single extra pass. It applies silently:
+   * no history entry and no onElementsChange echo back to the sync layer.
+   */
+  const [appliedSync, setAppliedSync] = useState<Element[] | null>(null)
+  if (syncedElements != null && syncedElements !== appliedSync) {
+    setAppliedSync(syncedElements)
+    setElements(syncedElements)
+  }
   const [draft, setDraftState] = useState<Element | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -196,6 +214,13 @@ export default function Canvas({
     setSymbolLoadListener(() => setSymbolTick((tick) => tick + 1))
     return () => setSymbolLoadListener(null)
   }, [])
+
+  // The imperative mirror of `elements` follows a synced scene too; refs
+  // may only be written in effects, and a layout effect keeps the mirror
+  // in step before any input event can observe the stale array.
+  useLayoutEffect(() => {
+    if (syncedElements) elementsRef.current = syncedElements
+  }, [syncedElements])
 
   const closeEditing = () => {
     editingRef.current = null
@@ -431,10 +456,7 @@ export default function Canvas({
 
     const worldPointFromEvent = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
-      return screenToWorld(
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
-        camera,
-      )
+      return screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }, camera)
     }
 
     // Double-click a shape to edit its label, or empty canvas to add text.
@@ -685,7 +707,9 @@ export default function Canvas({
         const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
         if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
         if (move.moved) {
-          const next = resolveBindings(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
+          const next = resolveBindings(
+            moveElements(move.snapshot, move.ids, moveDelta(move, world)),
+          )
           elementsRef.current = next
           setElements(next)
         }
@@ -755,9 +779,7 @@ export default function Canvas({
           box.w >= MIN_MARQUEE || box.h >= MIN_MARQUEE
             ? expandGroups(elementsRef.current, idsInBox(elementsRef.current, box))
             : []
-        applySelection(
-          marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked,
-        )
+        applySelection(marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked)
         return
       }
 
@@ -793,7 +815,16 @@ export default function Canvas({
     // `camera`/`toolState`/`selectedIds` are dependencies so world-point
     // conversion, input modes and selection rules never go stale;
     // element/draft state is reached via refs.
-  }, [camera, toolState, selectedIds, snapEnabled, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
+  }, [
+    camera,
+    toolState,
+    selectedIds,
+    snapEnabled,
+    onElementsChange,
+    onSelectionChange,
+    openTextEditor,
+    recordHistory,
+  ])
 
   /** Apply a style patch to the current selection (style panel). */
   const patchStyle = (patch: Partial<Style>) => {

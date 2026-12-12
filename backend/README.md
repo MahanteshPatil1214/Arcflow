@@ -36,7 +36,7 @@ Run these from `backend/`:
 | `POST /projects/{id}/versions/{vid}/restore` | Load a snapshot back → 200 with the restored scene                                   |
 | `POST /diagrams/parse`                       | Parse DSL source → positioned elements, or 422 with `errors` (spec §9)               |
 | `POST /diagrams/generate`                    | LLM turns a `prompt` into DSL source, validated via the parser (502/503 on failure)  |
-| `WS /ws/projects/{id}`                       | Collaboration socket: welcome + heartbeat, JWT via `?token=`, owner only (4401/4404) |
+| `WS /ws/projects/{id}`                       | Collaboration socket: welcome + heartbeat, JWT via `?token=`, owner only (4401/4404); binary frames sync the shared Yjs scene |
 
 Scene PATCHes auto-checkpoint the state they overwrite at most once every
 `VERSION_INTERVAL_MINUTES` (5); a restore snapshots the replaced state first,

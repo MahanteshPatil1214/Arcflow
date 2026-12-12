@@ -36,6 +36,10 @@ class RoomHub:
         """A copy of the room's current membership."""
         return set(self._rooms.get(project_id, ()))
 
+    def others(self, project_id: str, socket: WebSocket) -> set[WebSocket]:
+        """Everyone in the room except one socket (broadcast without echo)."""
+        return self.members(project_id) - {socket}
+
     def room_count(self) -> int:
         """How many non-empty rooms exist (diagnostics and tests)."""
         return len(self._rooms)

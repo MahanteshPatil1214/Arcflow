@@ -131,6 +131,10 @@ def test_heartbeat_pings_and_odd_frames_do_not_kill_the_socket(
 
     with client.websocket_connect(socket_url(project_id, token)) as socket:
         assert json.loads(socket.receive_text())["type"] == "welcome"
+        # Phase 7.2 opens the Yjs handshake with a binary sync step1 before
+        # the first heartbeat; it must not disturb the text protocol.
+        step1 = socket.receive()
+        assert step1["bytes"] and step1["bytes"][0] == 0  # SYNC
         assert json.loads(socket.receive_text())["type"] == "ping"
 
         # Garbage, an unknown type and a client ping: none may drop the peer.

@@ -16,6 +16,7 @@ import {
 } from '../api/projects'
 import { errorMessage } from '../auth/errorMessage'
 import AccountMenu from '../components/AccountMenu'
+import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
 import type { Element } from '../engine/types'
 import AiPanel from '../ai/AiPanel'
@@ -65,6 +66,9 @@ export default function EditorPage() {
   const [codeOpen, setCodeOpen] = useState(false)
   // The AI prompt panel: mutually exclusive with the code view.
   const [aiOpen, setAiOpen] = useState(false)
+  // A scene that arrived from another browser (Phase 7.2): handed to the
+  // canvas as a prop, which applies it without echoing back.
+  const [syncedElements, setSyncedElements] = useState<Element[] | null>(null)
   const [versions, setVersions] = useState<ProjectVersionSummary[] | null>(null)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -99,26 +103,43 @@ export default function EditorPage() {
     }
   }, [projectId])
 
-  const handleElementsChange = useCallback(
+  /** A scene from another browser: show it and autosave it (Phase 7.2). */
+  const handleRemoteScene = useCallback(
     (elements: Element[]) => {
+      setSyncedElements(elements)
       queue(elements, generateThumbnail(elements) ?? undefined)
     },
     [queue],
+  )
+
+  const collab = useCollab(projectId, handleRemoteScene)
+
+  const handleElementsChange = useCallback(
+    (elements: Element[]) => {
+      collab.write(elements)
+      queue(elements, generateThumbnail(elements) ?? undefined)
+    },
+    [collab, queue],
   )
 
   /**
    * Replace the canvas scene with a generated diagram (Phases 5.6 and 6.3):
    * the new scene gets autosaved — the overwritten state is checkpointed
    * into version history by the usual save path — and the canvas remounts.
+   * The shared collaboration document learns about it too (Phase 7.2).
    */
   const applyGenerated = useCallback(
     (elements: Element[]) => {
+      collab.write(elements)
       const scene = { elements }
       setProject((current) => (current === null ? current : { ...current, scene }))
+      // The remounted canvas starts with `appliedSync` cleared, so a stale
+      // remote scene must go too or it would be applied over this one.
+      setSyncedElements(null)
       setCanvasKey((key) => key + 1) // remount the canvas with the new scene
       queue(elements, generateThumbnail(elements) ?? undefined)
     },
-    [queue],
+    [collab, queue],
   )
 
   /** One-way code-to-canvas sync (Phase 5.6): the last valid diagram wins. */
@@ -167,6 +188,8 @@ export default function EditorPage() {
         const restored = await restoreVersion(projectId, versionId)
         reset() // drop local edits that would overwrite the restored scene
         setProject(restored)
+        collab.write(restored.scene.elements) // peers converge on it too
+        setSyncedElements(null) // never re-apply a stale remote scene below
         setCanvasKey((key) => key + 1)
         await loadVersions() // the pre-restore snapshot appears here
       } catch (thrown: unknown) {
@@ -175,7 +198,7 @@ export default function EditorPage() {
         setBusy(false)
       }
     },
-    [projectId, reset, loadVersions],
+    [projectId, collab, reset, loadVersions],
   )
 
   // A route without an id can never load; say so without an effect.
@@ -254,7 +277,12 @@ export default function EditorPage() {
         <AccountMenu />
       </header>
 
-      <Canvas key={canvasKey} scene={project.scene} onElementsChange={handleElementsChange} />
+      <Canvas
+        key={canvasKey}
+        scene={project.scene}
+        syncedElements={syncedElements}
+        onElementsChange={handleElementsChange}
+      />
 
       {codeOpen && projectId && (
         <CodePanel

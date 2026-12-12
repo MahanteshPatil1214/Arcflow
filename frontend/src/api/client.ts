@@ -9,7 +9,7 @@
 import { getToken } from './tokenStore'
 
 /** Backend origin; override per environment with VITE_API_URL. */
-const BASE_URL: string =
+export const BASE_URL: string =
   (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8001'
 
 export class ApiError extends Error {
