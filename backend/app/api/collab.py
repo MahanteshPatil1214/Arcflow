@@ -47,7 +47,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import decode_token
 from app.models.user import User
-from app.services.collab_docs import get_doc
+from app.services.collab_docs import get_doc, persist_doc
 from app.services.rooms import hub
 
 router = APIRouter(tags=["collab"])
@@ -85,7 +85,7 @@ async def _heartbeat(socket: WebSocket) -> None:
             return
 
 
-async def _listen(project_id: str, socket: WebSocket) -> None:
+async def _listen(project_id: str, socket: WebSocket, db: Session) -> None:
     """Read frames until the peer goes away; control and sync frames only."""
     while True:
         message = await socket.receive()
@@ -94,7 +94,7 @@ async def _listen(project_id: str, socket: WebSocket) -> None:
         payload = message.get("bytes")
         if payload is not None:
             try:
-                await _sync(project_id, socket, payload)
+                await _sync(project_id, socket, payload, db)
             except Exception:  # a malformed frame must not kill the socket
                 continue
             continue
@@ -121,7 +121,7 @@ async def _relay(project_id: str, sender: WebSocket, frame: bytes) -> None:
             await peer.send_bytes(frame)
 
 
-async def _sync(project_id: str, socket: WebSocket, frame: bytes) -> None:
+async def _sync(project_id: str, socket: WebSocket, frame: bytes, db: Session) -> None:
     """Apply one binary frame to the project's shared document and relay it."""
     if not frame:
         return
@@ -133,12 +133,15 @@ async def _sync(project_id: str, socket: WebSocket, frame: bytes) -> None:
         return
     if kind != YMessageType.SYNC:
         return  # unknown message type: drop it
-    reply = handle_sync_message(frame[1:], get_doc(project_id))
+    reply = handle_sync_message(frame[1:], get_doc(project_id, db))
     if reply is not None:
         with contextlib.suppress(Exception):
             await socket.send_bytes(reply)
     if len(frame) > 1 and frame[1] in _FORWARDABLE:
         await _relay(project_id, socket, frame)
+        # Every applied edit is durable: persist the document so it
+        # survives a server restart (Phase 7.5).
+        persist_doc(project_id, db)
 
 
 async def _replay_presence(project_id: str, socket: WebSocket) -> None:
@@ -188,13 +191,13 @@ async def project_socket(
         # Open the Yjs handshake: this state vector makes the client reply
         # with everything the server is missing (Phase 7.2).
         with contextlib.suppress(Exception):
-            await websocket.send_bytes(create_sync_message(get_doc(project_id)))
+            await websocket.send_bytes(create_sync_message(get_doc(project_id, db)))
         # Then everyone else's last known pointer, so a newcomer sees the
         # cursors already on the canvas without waiting for a move (7.3).
         await _replay_presence(project_id, websocket)
         beat = asyncio.create_task(_heartbeat(websocket))
         try:
-            await _listen(project_id, websocket)
+            await _listen(project_id, websocket, db)
         finally:
             beat.cancel()
             with contextlib.suppress(asyncio.CancelledError):

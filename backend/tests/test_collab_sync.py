@@ -214,3 +214,31 @@ def test_awareness_is_replayed_to_a_late_joiner(client) -> None:
             decoded = read_message(reply[1:])
             assert json.loads(decoded.decode())["cursor"] == {"x": 4, "y": 2}
 
+
+def test_scene_survives_a_server_restart(client) -> None:
+    """An edit persisted to the database is back after the in-memory
+    documents are dropped (Phase 7.5)."""
+    headers = register(client, "restart@example.com")
+    token = bearer(headers)
+    project_id = create_project(client, headers)
+
+    with connect(client, project_id, token) as first:
+        first.send_bytes(write_frame({"e1": {"id": "e1", "type": "rectangle", "x": 1}}))
+
+    # Simulate a server restart: drop the in-memory documents.
+    reset_docs()
+
+    # A brand-new connection hydrates the document from the database.
+    fresh = Doc()
+    with connect(client, project_id, token) as late:
+        late.send_bytes(sync_frame(YSyncMessageType.SYNC_STEP1, fresh.get_state()))
+        reply = late.receive_bytes()
+
+    assert reply[0] == YMessageType.SYNC and reply[1] == YSyncMessageType.SYNC_STEP2
+    pulled = Doc()
+    pulled.apply_update(read_message(reply[2:]))
+    assert dict(pulled.get("elements", type=Map)) == {
+        "e1": {"id": "e1", "type": "rectangle", "x": 1.0}
+    }
+
+
