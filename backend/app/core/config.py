@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # connection so idle proxies and dead peers drop cleanly.
     ws_heartbeat_seconds: float = 30.0
 
+    # Public origin of the frontend editor; share links (Phase 7.4) point
+    # recipients here with `?share=<token>`.
+    frontend_url: str = "http://localhost:5174"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:

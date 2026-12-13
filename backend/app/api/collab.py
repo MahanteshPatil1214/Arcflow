@@ -42,10 +42,10 @@ from pycrdt import (
 )
 from sqlalchemy.orm import Session
 
+from app.api.deps import resolve_project_access
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import decode_token
-from app.models.project import Project
 from app.models.user import User
 from app.services.collab_docs import get_doc
 from app.services.rooms import hub
@@ -153,18 +153,27 @@ async def project_socket(
     websocket: WebSocket,
     project_id: str,
     token: str | None = Query(default=None),
+    share: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> None:
-    """Join the project's room after checking the token and ownership."""
+    """Join the project's room: owner via bearer JWT, or anyone holding a
+    valid share link (view or edit). Reject with 4401 when no credentials
+    were offered at all, 4404 when the project is unknown or the caller
+    has no access — mirroring the REST rule that a foreign project looks
+    like a missing one."""
     user = _resolve_user(token, db)
-    if user is None:
+    # No bearer token and no share link: nothing to authenticate with.
+    if token is None and share is None:
         await websocket.accept()
         await websocket.close(code=CLOSE_UNAUTHORIZED)
         return
-
-    project = db.get(Project, project_id)
-    # Same rule as the REST routes: unknown and foreign are both 404.
-    if project is None or project.owner_id != user.id:
+    # A bearer token was offered but it does not check out.
+    if token is not None and user is None:
+        await websocket.accept()
+        await websocket.close(code=CLOSE_UNAUTHORIZED)
+        return
+    access = resolve_project_access(project_id, user, share, db)
+    if access is None:
         await websocket.accept()
         await websocket.close(code=CLOSE_NOT_FOUND)
         return
@@ -174,7 +183,7 @@ async def project_socket(
     try:
         await _send(
             websocket,
-            {"type": "welcome", "project_id": project_id, "user_id": user.id},
+            {"type": "welcome", "project_id": project_id, "user_id": user.id if user else None},
         )
         # Open the Yjs handshake: this state vector makes the client reply
         # with everything the server is missing (Phase 7.2).

@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, project_access, require_access
 from app.core.database import get_db
 from app.models.project import Project, ProjectVersion, empty_scene
 from app.models.user import User
@@ -102,23 +102,31 @@ def list_projects(
 @router.get("/{project_id}", response_model=ProjectOut)
 def read_project(
     project_id: str,
-    user: User = Depends(get_current_user),
+    access: str | None = Depends(project_access),
     db: Session = Depends(get_db),
 ) -> Project:
-    """One project (including its scene), owner only."""
-    return get_owned_project(project_id, user, db)
+    """One project (including its scene): owner, or any share-link holder."""
+    require_access(access)
+    project = db.get(Project, project_id)
+    if project is None:  # access was granted, so this cannot happen
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    return project
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)
 def patch_project(
     project_id: str,
     payload: ProjectPatch,
-    user: User = Depends(get_current_user),
+    access: str | None = Depends(project_access),
     db: Session = Depends(get_db),
 ) -> Project:
-    """Update name, scene and/or thumbnail; owner only. (The autosave in
-    Phase 4.6 drives this endpoint with the scene and a thumbnail.)"""
-    project = get_owned_project(project_id, user, db)
+    """Update name, scene and/or thumbnail: owner, or an edit share link.
+    View-only shares are refused (403). (The autosave in Phase 4.6 drives
+    this endpoint with the scene and a thumbnail.)"""
+    require_access(access, write=True)
+    project = db.get(Project, project_id)
+    if project is None:  # access was granted, so this cannot happen
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
     changes = payload.model_dump(exclude_unset=True)
     if "name" in changes and changes["name"] is not None:

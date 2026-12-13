@@ -18,6 +18,7 @@ import { errorMessage } from '../auth/errorMessage'
 import { useAuth } from '../auth/context'
 import AccountMenu from '../components/AccountMenu'
 import PresenceBar from '../collab/PresenceBar'
+import ShareDialog from '../collab/ShareDialog'
 import { cursorsOf, presenceFor, type Peer } from '../collab/presence'
 import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
@@ -69,6 +70,8 @@ export default function EditorPage() {
   const [codeOpen, setCodeOpen] = useState(false)
   // The AI prompt panel: mutually exclusive with the code view.
   const [aiOpen, setAiOpen] = useState(false)
+  // The share dialog (Phase 7.4): create and manage view/edit links.
+  const [shareOpen, setShareOpen] = useState(false)
   // A scene that arrived from another browser (Phase 7.2): handed to the
   // canvas as a prop, which applies it without echoing back.
   const [syncedElements, setSyncedElements] = useState<Element[] | null>(null)
@@ -290,9 +293,24 @@ export default function EditorPage() {
         >
           History
         </button>
+        <button
+          type="button"
+          className="header-action"
+          onClick={() => setShareOpen(true)}
+        >
+          Share
+        </button>
         <PresenceBar peers={peers} />
         <AccountMenu />
       </header>
+
+      {shareOpen && (
+        <ShareDialog
+          projectId={projectId}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
 
       <Canvas
         key={canvasKey}

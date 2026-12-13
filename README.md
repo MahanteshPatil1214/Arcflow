@@ -243,8 +243,14 @@ frames carry presence: each browser publishes its identity and pointer,
 so every other browser draws that person's cursor and lists them as an
 avatar in the header (Phase 7.3). The server remembers each socket's
 latest awareness frame and replays it to late joiners so no cursor is
-ever missed. The shared document lives in memory for now; Phase 7.5
-persists it.
+ever missed.
+
+Projects can be shared with view or edit links (Phase 7.4): the owner
+mints unguessable share tokens through `POST /projects/<id>/shares`,
+and the server enforces the role on the project routes and the
+collaboration socket — a view link reads but cannot write, an edit link
+reads and writes, and a revoked link stops working at once. The shared
+document lives in memory for now; Phase 7.5 persists it.
 
 ## License
 

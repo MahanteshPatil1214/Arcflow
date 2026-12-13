@@ -7,6 +7,7 @@ from app.api.diagrams import router as diagrams_router
 from app.api.health import router as health_router
 from app.api.libraries import router as libraries_router
 from app.api.projects import router as projects_router
+from app.api.shares import router as shares_router
 from app.core.config import settings
 
 app = FastAPI(title="Arcflow API", version="0.0.0")
@@ -27,3 +28,4 @@ app.include_router(libraries_router)
 app.include_router(projects_router)
 app.include_router(diagrams_router)
 app.include_router(collab_router)
+app.include_router(shares_router)
