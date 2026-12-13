@@ -1496,6 +1496,42 @@ describe('Canvas symbol drag and drop', () => {
   })
 })
 
+describe('Canvas presence', () => {
+  beforeEach(stubCanvas)
+
+  it('draws a peer cursor at its position in the scene', () => {
+    render(
+      <Canvas
+        scene={{ elements: [] }}
+        cursors={[{ id: 'u2', name: 'Grace', color: '#059669', x: 40, y: 60 }]}
+      />,
+    )
+
+    const cursor = screen.getByTestId('remote-cursor')
+    expect(cursor).toHaveAttribute('data-user', 'Grace')
+    expect(cursor).toHaveTextContent('Grace')
+    // The camera starts at the origin, so scene and screen coordinates match.
+    expect(cursor).toHaveStyle({ left: '40px', top: '60px' })
+  })
+
+  it('reports the pointer in scene coordinates and clears it on leave', () => {
+    const onCursorMove = vi.fn()
+    render(<Canvas scene={{ elements: [] }} onCursorMove={onCursorMove} />)
+    const canvas = screen.getByTestId('canvas')
+
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 100, clientY: 50 })
+    expect(onCursorMove).toHaveBeenLastCalledWith({ x: 100, y: 50 })
+
+    fireEvent.pointerLeave(canvas)
+    expect(onCursorMove).toHaveBeenLastCalledWith(null)
+  })
+
+  it('draws nothing when no peers are present', () => {
+    render(<Canvas scene={{ elements: [] }} cursors={[]} />)
+    expect(screen.queryByTestId('remote-cursor')).not.toBeInTheDocument()
+  })
+})
+
 describe('Canvas collaboration sync', () => {
   beforeEach(stubCanvas)
 

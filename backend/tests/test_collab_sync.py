@@ -1,4 +1,4 @@
-"""`WS /ws/projects/{id}`: Yjs scene sync and awareness relay (Phase 7.2).
+"""`WS /ws/projects/{id}`: Yjs scene sync and awareness relay (Phases 7.2, 7.3).
 
 The frames are built exactly the way a browser client (yjs + y-websocket
 framing) would build them, so these tests pin the wire format the
@@ -191,3 +191,26 @@ def test_malformed_binary_frames_do_not_kill_the_socket(client) -> None:
 
         socket.send_text(json.dumps({"type": "ping"}))
         assert json.loads(socket.receive_text())["type"] == "pong"
+
+
+def test_awareness_is_replayed_to_a_late_joiner(client) -> None:
+    """A newcomer sees the cursors already on the canvas (Phase 7.3)."""
+    headers = register(client, "replay@example.com")
+    token = bearer(headers)
+    project_id = create_project(client, headers)
+
+    # One browser publishes its pointer, then a second joins while it is
+    # still there.
+    with connect(client, project_id, token) as first:
+        frame = bytes([YMessageType.AWARENESS]) + write_message(
+            json.dumps({"cursor": {"x": 4, "y": 2}}).encode(),
+        )
+        first.send_bytes(frame)
+        with connect(client, project_id, token) as late:
+            # welcome then step1 are consumed by `connect`; the replayed
+            # awareness frame is next.
+            reply = late.receive_bytes()
+            assert reply[0] == YMessageType.AWARENESS
+            decoded = read_message(reply[1:])
+            assert json.loads(decoded.decode())["cursor"] == {"x": 4, "y": 2}
+

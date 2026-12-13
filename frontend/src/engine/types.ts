@@ -24,6 +24,15 @@ export interface Point {
   y: number
 }
 
+/** Another browser's pointer over the scene, in world coordinates. */
+export interface RemoteCursor {
+  id: string
+  name: string
+  color: string
+  x: number
+  y: number
+}
+
 export interface Style {
   stroke: string
   fill: string

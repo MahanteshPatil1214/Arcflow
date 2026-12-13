@@ -216,4 +216,18 @@ describe('CollabProvider', () => {
     expect(socket.sent).toHaveLength(sentBefore)
     provider.destroy()
   })
+
+  it('withdraws its presence when destroyed', () => {
+    const doc = new Y.Doc()
+    const provider = connect(doc)
+    const socket = FakeSocket.last!
+    const sentBefore = socket.sent.length
+
+    provider.destroy()
+
+    // One last awareness frame carrying a null state: "I am gone".
+    expect(socket.sent).toHaveLength(sentBefore + 1)
+    expect(decodeFrame(socket.sent.at(-1)!).type).toBe(1)
+    expect(socket.readyState).toBe(3)
+  })
 })

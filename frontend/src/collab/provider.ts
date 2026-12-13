@@ -57,8 +57,8 @@ export class CollabProvider {
     socket.binaryType = 'arraybuffer'
     socket.onopen = () => {
       if (this.destroyed) return
-      this.setStatus('connected')
-      this.sendSyncStep1()
+      this.sendSyncStep1() // handshake first
+      this.setStatus('connected') // presence can only go out from here on
     }
     socket.onmessage = (event) => this.handleMessage(event.data)
     socket.onclose = () => {
@@ -72,6 +72,11 @@ export class CollabProvider {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    // Withdraw our presence while the listener can still send it, so peers
+    // drop our cursor at once instead of waiting for the stale timeout.
+    if (this.socket !== null && this.socket.readyState === 1) {
+      this.awareness.setLocalState(null)
+    }
     this.doc.off('update', this.handleDocUpdate)
     this.awareness.off('update', this.handleAwarenessUpdate)
     const socket = this.socket

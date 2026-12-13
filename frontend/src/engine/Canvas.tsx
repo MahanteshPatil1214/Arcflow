@@ -18,11 +18,11 @@ import {
   toolReducer,
   TOOL_HOTKEYS,
 } from '../tools/state'
-import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
+import { screenToWorld, worldToScreen, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
 import { elementAtPoint, toLocalCoordinates } from './registry'
-import type { Element, ElementType, Point, Scene, Style } from './types'
+import type { Element, ElementType, Point, RemoteCursor, Scene, Style } from './types'
 import {
   expandGroups,
   groupElements,
@@ -112,6 +112,13 @@ interface CanvasProps {
    * writer. `null`/undefined means "nothing to apply".
    */
   syncedElements?: Element[] | null
+  /**
+   * Other browsers' pointers (Phase 7.3), in world coordinates; each one
+   * is drawn as a labelled cursor that follows the camera.
+   */
+  cursors?: RemoteCursor[]
+  /** Reports this browser's pointer in world coords, or null on leave. */
+  onCursorMove?: (point: Point | null) => void
   /** Called whenever a drawn element has been committed. */
   onElementsChange?: (elements: Element[]) => void
   /** Called whenever the selection changes (also on clear). */
@@ -164,6 +171,8 @@ interface EditingState {
 export default function Canvas({
   scene = demoScene,
   syncedElements,
+  cursors,
+  onCursorMove,
   onElementsChange,
   onSelectionChange,
 }: CanvasProps) {
@@ -221,6 +230,29 @@ export default function Canvas({
   useLayoutEffect(() => {
     if (syncedElements) elementsRef.current = syncedElements
   }, [syncedElements])
+
+  // Report this browser's pointer in world coordinates so peers can draw
+  // it (Phase 7.3). Kept apart from the main input effect: it re-attaches
+  // only when the callback or the camera changes, and the callback itself
+  // is rate limited upstream in `useCollab`.
+  useEffect(() => {
+    if (!onCursorMove) return
+    const element = canvasRef.current
+    if (!element) return
+    const report = (event: PointerEvent) => {
+      const rect = element.getBoundingClientRect()
+      onCursorMove(
+        screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }, camera),
+      )
+    }
+    const leave = () => onCursorMove(null)
+    element.addEventListener('pointermove', report)
+    element.addEventListener('pointerleave', leave)
+    return () => {
+      element.removeEventListener('pointermove', report)
+      element.removeEventListener('pointerleave', leave)
+    }
+  }, [onCursorMove, camera])
 
   const closeEditing = () => {
     editingRef.current = null
@@ -874,6 +906,32 @@ export default function Canvas({
           setSelectedIds([placed.id])
         }}
       />
+      {/* Peers' pointers, transformed with the camera like the scene. */}
+      {cursors?.map((cursor) => {
+        const screen = worldToScreen(cursor, camera)
+        return (
+          <div
+            key={cursor.id}
+            className="remote-cursor"
+            data-testid="remote-cursor"
+            data-user={cursor.name}
+            style={{ left: screen.x, top: screen.y }}
+          >
+            <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
+              <path
+                d="M1 1 L1 15 L5 11.5 L7.5 17 L10 15.8 L7.5 10.5 L13 10.5 Z"
+                fill={cursor.color}
+                stroke="#ffffff"
+                strokeWidth="1"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="remote-cursor-label" style={{ background: cursor.color }}>
+              {cursor.name}
+            </span>
+          </div>
+        )
+      })}
       <Toolbar
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}

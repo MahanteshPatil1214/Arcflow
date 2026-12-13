@@ -239,8 +239,12 @@ incoming updates to the project's shared document and relays them to the
 rest of the room, so a shape drawn in one browser appears in every other
 browser on that project. The CRDT merges concurrent edits per element —
 adds and edits from two browsers at once all survive — and awareness
-frames (the presence layer of Phase 7.3) ride the same socket. The
-shared document lives in memory for now; Phase 7.5 persists it.
+frames carry presence: each browser publishes its identity and pointer,
+so every other browser draws that person's cursor and lists them as an
+avatar in the header (Phase 7.3). The server remembers each socket's
+latest awareness frame and replays it to late joiners so no cursor is
+ever missed. The shared document lives in memory for now; Phase 7.5
+persists it.
 
 ## License
 

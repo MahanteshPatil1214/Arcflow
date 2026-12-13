@@ -4,7 +4,7 @@
  * a version history the user can snapshot and restore from.
  */
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   createVersion,
@@ -15,10 +15,13 @@ import {
   type ProjectVersionSummary,
 } from '../api/projects'
 import { errorMessage } from '../auth/errorMessage'
+import { useAuth } from '../auth/context'
 import AccountMenu from '../components/AccountMenu'
+import PresenceBar from '../collab/PresenceBar'
+import { cursorsOf, presenceFor, type Peer } from '../collab/presence'
 import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
-import type { Element } from '../engine/types'
+import type { Element, Point } from '../engine/types'
 import AiPanel from '../ai/AiPanel'
 import type { GeneratedDiagram } from '../ai/api'
 import CodePanel from '../dsl/CodePanel'
@@ -112,7 +115,20 @@ export default function EditorPage() {
     [queue],
   )
 
-  const collab = useCollab(projectId, handleRemoteScene)
+  // Presence (Phase 7.3): who else is here, and where their pointer is.
+  const { user } = useAuth()
+  const presence = useMemo(() => (user === null ? null : presenceFor(user)), [user])
+  const [peers, setPeers] = useState<Peer[]>([])
+  const handlePeers = useCallback((next: Peer[]) => setPeers(next), [])
+
+  const collab = useCollab({
+    projectId,
+    user: presence,
+    onScene: handleRemoteScene,
+    onPeers: handlePeers,
+  })
+  const handleCursor = useCallback((point: Point | null) => collab.setCursor(point), [collab])
+  const cursors = useMemo(() => cursorsOf(peers), [peers])
 
   const handleElementsChange = useCallback(
     (elements: Element[]) => {
@@ -274,6 +290,7 @@ export default function EditorPage() {
         >
           History
         </button>
+        <PresenceBar peers={peers} />
         <AccountMenu />
       </header>
 
@@ -281,6 +298,8 @@ export default function EditorPage() {
         key={canvasKey}
         scene={project.scene}
         syncedElements={syncedElements}
+        cursors={cursors}
+        onCursorMove={handleCursor}
         onElementsChange={handleElementsChange}
       />
 

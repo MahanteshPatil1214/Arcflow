@@ -17,8 +17,9 @@ type 0 is sync (subtypes 0..2 = step1, step2, update) and type 1 is
 awareness. The server opens the handshake with a sync step1 right after
 the welcome. Sync frames are applied to the project's shared document and
 update-carrying frames are relayed to the rest of the room; awareness
-frames are relayed verbatim. A malformed frame is dropped without
-killing the socket.
+frames are relayed verbatim, and the newest one from each socket is
+replayed to anyone joining afterwards so live cursors show up at once
+(Phase 7.3). A malformed frame is dropped without killing the socket.
 
 Rejected connections are accepted first and then closed with an
 application close code (4401 auth, 4404 unknown-or-foreign project) so
@@ -126,7 +127,9 @@ async def _sync(project_id: str, socket: WebSocket, frame: bytes) -> None:
         return
     kind = frame[0]
     if kind == YMessageType.AWARENESS:
-        await _relay(project_id, socket, frame)  # presence: relay verbatim
+        # Presence: keep the newest frame for latecomers, relay for the rest.
+        hub.remember_presence(socket, frame)
+        await _relay(project_id, socket, frame)
         return
     if kind != YMessageType.SYNC:
         return  # unknown message type: drop it
@@ -136,6 +139,13 @@ async def _sync(project_id: str, socket: WebSocket, frame: bytes) -> None:
             await socket.send_bytes(reply)
     if len(frame) > 1 and frame[1] in _FORWARDABLE:
         await _relay(project_id, socket, frame)
+
+
+async def _replay_presence(project_id: str, socket: WebSocket) -> None:
+    """Show a newcomer the pointers already on the canvas (Phase 7.3)."""
+    for frame in hub.presence(project_id, exclude=socket).values():
+        with contextlib.suppress(Exception):
+            await socket.send_bytes(frame)
 
 
 @router.websocket("/ws/projects/{project_id}")
@@ -170,6 +180,9 @@ async def project_socket(
         # with everything the server is missing (Phase 7.2).
         with contextlib.suppress(Exception):
             await websocket.send_bytes(create_sync_message(get_doc(project_id)))
+        # Then everyone else's last known pointer, so a newcomer sees the
+        # cursors already on the canvas without waiting for a move (7.3).
+        await _replay_presence(project_id, websocket)
         beat = asyncio.create_task(_heartbeat(websocket))
         try:
             await _listen(project_id, websocket)
