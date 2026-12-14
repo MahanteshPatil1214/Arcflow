@@ -260,6 +260,25 @@ class diagram. Choosing one creates a new project initialized with the
 template's scene and opens it in the editor, so you never have to start
 from a blank canvas.
 
+## Deployment (Phase 8.6)
+
+Production Dockerfiles are provided for both services:
+
+- `backend/Dockerfile` — Python runtime, non-root user, runs migrations
+  then serves with uvicorn (`HEALTHCHECK` on `GET /health`)
+- `frontend/Dockerfile` — multi-stage: Vite build on `node:20-alpine`,
+  static files served by `nginx:alpine`
+
+`docker-compose.yml` orchestrates `db`, `backend`, and `frontend` with
+healthchecks and ordered startup. Copy `.env.example` to `.env`, set
+`POSTGRES_PASSWORD` and `SECRET_KEY`, then run:
+
+```bash
+docker compose up -d --build
+```
+
+See `docs/DEPLOYMENT.md` for the full deployment and monitoring guide.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
