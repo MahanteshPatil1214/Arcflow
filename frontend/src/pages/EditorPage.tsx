@@ -19,6 +19,8 @@ import { useAuth } from '../auth/context'
 import AccountMenu from '../components/AccountMenu'
 import PresenceBar from '../collab/PresenceBar'
 import ShareDialog from '../collab/ShareDialog'
+import ShortcutHelp from '../components/ShortcutHelp'
+import ThemeToggle from '../components/ThemeToggle'
 import { cursorsOf, presenceFor, type Peer } from '../collab/presence'
 import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
@@ -72,6 +74,8 @@ export default function EditorPage() {
   const [aiOpen, setAiOpen] = useState(false)
   // The share dialog (Phase 7.4): create and manage view/edit links.
   const [shareOpen, setShareOpen] = useState(false)
+  // The shortcut help dialog (Phase 8.2).
+  const [shortcutOpen, setShortcutOpen] = useState(false)
   // A scene that arrived from another browser (Phase 7.2): handed to the
   // canvas as a prop, which applies it without echoing back.
   const [syncedElements, setSyncedElements] = useState<Element[] | null>(null)
@@ -97,6 +101,17 @@ export default function EditorPage() {
     return () => {
       cancelled = true
     }
+  }, [projectId])
+
+  // Open shortcut help with `?` (Phase 8.2).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        setShortcutOpen(true)
+      }
+    }
+    if (projectId) window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [projectId])
 
   const loadVersions = useCallback(async () => {
@@ -293,24 +308,22 @@ export default function EditorPage() {
         >
           History
         </button>
-        <button
-          type="button"
-          className="header-action"
-          onClick={() => setShareOpen(true)}
-        >
+        <button type="button" className="header-action" onClick={() => setShareOpen(true)}>
           Share
         </button>
+        <button type="button" className="header-action" onClick={() => setShortcutOpen(true)}>
+          Shortcuts
+        </button>
+        <ThemeToggle />
         <PresenceBar peers={peers} />
         <AccountMenu />
       </header>
 
       {shareOpen && (
-        <ShareDialog
-          projectId={projectId}
-          open={shareOpen}
-          onClose={() => setShareOpen(false)}
-        />
+        <ShareDialog projectId={projectId} open={shareOpen} onClose={() => setShareOpen(false)} />
       )}
+
+      {shortcutOpen && <ShortcutHelp open={shortcutOpen} onClose={() => setShortcutOpen(false)} />}
 
       <Canvas
         key={canvasKey}

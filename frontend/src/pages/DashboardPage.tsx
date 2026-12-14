@@ -18,6 +18,7 @@ import {
 import { errorMessage } from '../auth/errorMessage'
 import AccountMenu from '../components/AccountMenu'
 import TemplateGallery from '../components/TemplateGallery'
+import ThemeToggle from '../components/ThemeToggle'
 
 export default function DashboardPage() {
   // null = still loading; [] = loaded and empty.
@@ -133,6 +134,7 @@ export default function DashboardPage() {
       <header className="dashboard-header">
         <h1>Projects</h1>
         <AccountMenu />
+        <ThemeToggle />
       </header>
 
       <form className="dashboard-create" onSubmit={handleCreate}>
