@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -237,5 +237,41 @@ describe('DashboardPage', () => {
     renderDashboard()
 
     expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+  })
+
+  it('opens the template gallery and creates a project from a template', async () => {
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url.endsWith('/projects')) {
+        const body = JSON.parse(init.body as string)
+        expect(body.scene).toBeDefined()
+        expect(body.scene.elements.length).toBeGreaterThan(0)
+        return Promise.resolve(
+          jsonResponse(201, { ...summary('p-tpl', 'Flowchart'), scene: body.scene }),
+        )
+      }
+      return Promise.resolve(jsonResponse(200, []))
+    })
+
+    renderDashboard()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start from a template' }))
+
+    // The gallery opens and lists templates.
+    await screen.findByText('Flowchart')
+    expect(screen.getByText('System Architecture')).toBeInTheDocument()
+    expect(screen.getByText('Class Diagram')).toBeInTheDocument()
+
+    // Choosing a template creates a project with the template scene.
+    await userEvent.click(screen.getAllByText('Use template')[0])
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'POST')
+      expect(calls.length).toBeGreaterThan(0)
+      const [, init] = calls[calls.length - 1] as [string, RequestInit]
+      const body = JSON.parse(init.body as string)
+      expect(body.scene).toBeDefined()
+      expect(body.scene.elements.length).toBeGreaterThan(0)
+      expect(body.name).toBe('Flowchart')
+    })
   })
 })

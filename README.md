@@ -11,7 +11,7 @@ A diagram and whiteboard application (Eraser.io / Excalidraw style) built from s
 ```
 arcflow/
 ├── frontend/            # Vite + TS + React (UI) + Canvas engine
-│   └── src/{pages,engine,tools,shapes,symbols,collab,ai,dsl,api}
+│   └── src/{pages,engine,tools,shapes,symbols,collab,templates,ai,dsl,api}
 ├── backend/             # FastAPI
 │   └── app/{api,core,libraries,models,schemas,services,parsers}
 ├── docs/
@@ -251,6 +251,14 @@ and the server enforces the role on the project routes and the
 collaboration socket — a view link reads but cannot write, an edit link
 reads and writes, and a revoked link stops working at once. The shared
 document lives in memory for now; Phase 7.5 persists it.
+
+## Templates gallery (Phase 8.1)
+
+The dashboard offers a "Start from a template" button that opens a gallery
+of starter diagrams: a flowchart, a system architecture layout and a UML
+class diagram. Choosing one creates a new project initialized with the
+template's scene and opens it in the editor, so you never have to start
+from a blank canvas.
 
 ## License
 

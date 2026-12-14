@@ -17,6 +17,7 @@ import {
 } from '../api/projects'
 import { errorMessage } from '../auth/errorMessage'
 import AccountMenu from '../components/AccountMenu'
+import TemplateGallery from '../components/TemplateGallery'
 
 export default function DashboardPage() {
   // null = still loading; [] = loaded and empty.
@@ -34,6 +35,8 @@ export default function DashboardPage() {
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   // Projects currently being duplicated (ids), to disable their button.
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null)
+  // The template gallery is open.
+  const [templateOpen, setTemplateOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -144,6 +147,14 @@ export default function DashboardPage() {
           {creating ? 'Creating…' : 'New project'}
         </button>
       </form>
+      <button
+        type="button"
+        className="dashboard-template-button"
+        disabled={creating}
+        onClick={() => setTemplateOpen(true)}
+      >
+        Start from a template
+      </button>
 
       {error !== null && (
         <p className="dashboard-error" role="alert">
@@ -224,6 +235,7 @@ export default function DashboardPage() {
           ))}
         </ul>
       )}
+      <TemplateGallery open={templateOpen} onClose={() => setTemplateOpen(false)} />
     </main>
   )
 }

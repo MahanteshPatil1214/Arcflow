@@ -41,8 +41,11 @@ export function listProjects(): Promise<ProjectSummary[]> {
   return apiRequest<ProjectSummary[]>('/projects')
 }
 
-export function createProject(name: string): Promise<Project> {
-  return apiRequest<Project>('/projects', { method: 'POST', body: { name } })
+export function createProject(name: string, scene?: Scene): Promise<Project> {
+  return apiRequest<Project>('/projects', {
+    method: 'POST',
+    body: { name, scene },
+  })
 }
 
 export function getProject(id: string): Promise<Project> {

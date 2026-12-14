@@ -12,6 +12,7 @@ THUMBNAIL_MAX_LENGTH = 1_000_000
 
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+    scene: dict[str, Any] | None = Field(default=None)
 
 
 class ProjectPatch(BaseModel):
