@@ -53,3 +53,50 @@ export function generateThumbnail(elements: readonly Element[]): string | null {
     return null
   }
 }
+
+/**
+ * Render a scene to a high-resolution PNG data URL for PDF export.
+ *
+ * Returns the data URL and the intrinsic pixel dimensions, clamped so the
+ * longest edge never exceeds MAX_EXPORT_EDGE (matching the backend limit).
+ * Returns null when the canvas API is unavailable or the scene is empty.
+ */
+export function renderSceneToPng(
+  elements: readonly Element[],
+): { png: string; width: number; height: number } | null {
+  if (elements.length === 0 || elements.length > THUMBNAIL_MAX_ELEMENTS) return null
+
+  try {
+    const bounds = contentBounds(elements)
+    const width = bounds.w + EXPORT_PADDING * 2
+    const height = bounds.h + EXPORT_PADDING * 2
+    const scale = Math.min(1, THUMBNAIL_MAX_EDGE / Math.max(width, height))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      (-bounds.x + EXPORT_PADDING) * scale,
+      (-bounds.y + EXPORT_PADDING) * scale,
+    )
+    drawElements(ctx, elements)
+
+    return {
+      png: canvas.toDataURL('image/png'),
+      width: canvas.width,
+      height: canvas.height,
+    }
+  } catch {
+    return null
+  }
+}

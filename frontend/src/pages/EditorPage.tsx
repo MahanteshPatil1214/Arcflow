@@ -29,7 +29,8 @@ import AiPanel from '../ai/AiPanel'
 import type { GeneratedDiagram } from '../ai/api'
 import CodePanel from '../dsl/CodePanel'
 import { useAutosave, type SaveStatus } from '../hooks/useAutosave'
-import { generateThumbnail } from '../thumbnails/generateThumbnail'
+import { generateThumbnail, renderSceneToPng } from '../thumbnails/generateThumbnail'
+import { exportProjectPdf } from '../api/projects'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -213,6 +214,21 @@ export default function EditorPage() {
     }
   }, [projectId, flush, showHistory, loadVersions])
 
+  const handleExport = useCallback(async () => {
+    if (!projectId || project === null) return
+    setBusy(true)
+    setHistoryError(null)
+    try {
+      const rendered = renderSceneToPng(project.scene.elements)
+      if (!rendered) throw new Error('Could not render the scene')
+      await exportProjectPdf(projectId, rendered.png, rendered.width, rendered.height)
+    } catch (thrown: unknown) {
+      setHistoryError(errorMessage(thrown))
+    } finally {
+      setBusy(false)
+    }
+  }, [projectId, project, setBusy, setHistoryError])
+
   const handleRestore = useCallback(
     async (versionId: string) => {
       if (!projectId) return
@@ -310,6 +326,14 @@ export default function EditorPage() {
         </button>
         <button type="button" className="header-action" onClick={() => setShareOpen(true)}>
           Share
+        </button>
+        <button
+          type="button"
+          className="header-action"
+          onClick={handleExport}
+          data-testid="export-pdf"
+        >
+          Export PDF
         </button>
         <button type="button" className="header-action" onClick={() => setShortcutOpen(true)}>
           Shortcuts

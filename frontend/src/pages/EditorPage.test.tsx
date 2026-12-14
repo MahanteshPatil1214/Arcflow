@@ -59,6 +59,11 @@ vi.mock('../engine/Canvas', () => ({
 // canvas, so the generator is stubbed with a fixed data URL.
 vi.mock('../thumbnails/generateThumbnail', () => ({
   generateThumbnail: () => 'data:image/png;base64,THUMB',
+  renderSceneToPng: () => ({
+    png: 'data:image/png;base64,RENDERED',
+    width: 400,
+    height: 300,
+  }),
 }))
 
 const PROJECT = {
@@ -245,6 +250,26 @@ describe('EditorPage', () => {
 
     act(() => canvas.onCursorMove?.(null))
     expect(collab.setCursor).toHaveBeenCalledWith(null)
+  })
+
+  it('exports the scene as a PDF', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    await userEvent.click(screen.getByTestId('export-pdf'))
+
+    await waitFor(() => {
+      const exportCalls = fetchMock.mock.calls.filter(([url]) =>
+        (url as string).endsWith('/export/pdf'),
+      )
+      expect(exportCalls).toHaveLength(1)
+      const [, init] = exportCalls[0] as [string, RequestInit]
+      const body = JSON.parse(init.body as string)
+      expect(body.png).toBe('data:image/png;base64,RENDERED')
+      expect(body.width).toBe(400)
+      expect(body.height).toBe(300)
+    })
   })
 
   it('offers a retry after a failed save', async () => {

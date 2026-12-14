@@ -1,7 +1,8 @@
 /** Typed calls for the project CRUD endpoints (owner-scoped server-side). */
 
 import type { Scene } from '../engine/types'
-import { apiRequest } from './client'
+import { getToken } from './tokenStore'
+import { apiRequest, ApiError, BASE_URL } from './client'
 
 export interface ProjectSummary {
   id: string
@@ -115,4 +116,38 @@ export function listShares(id: string): Promise<ShareList> {
 
 export function deleteShare(id: string, shareId: string): Promise<void> {
   return apiRequest<void>(`/projects/${id}/shares/${shareId}`, { method: 'DELETE' })
+}
+
+/** Export a project's scene as a PDF and trigger a browser download. */
+export async function exportProjectPdf(
+  id: string,
+  png: string,
+  width: number,
+  height: number,
+): Promise<void> {
+  const response = await fetch(`${BASE_URL}/projects/${id}/export/pdf`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+    },
+    body: JSON.stringify({ png, width, height }),
+  })
+  if (!response.ok) {
+    throw new ApiError(response.status, `Export failed (${response.status})`)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${id}.pdf`
+  document.body.appendChild(link)
+  try {
+    link.click()
+  } catch {
+    // jsdom and some environments don't support programmatic navigation;
+    // the blob URL is still available for manual download.
+  }
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
