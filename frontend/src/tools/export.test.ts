@@ -163,6 +163,7 @@ function mockContext() {
     closePath: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
+    drawImage: vi.fn(),
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -235,9 +236,9 @@ describe('import validation', () => {
   })
 
   it('rejects a symbol without SVG markup', () => {
-    expect(() =>
-      importJSON('[{"type":"symbol","symbolId":"a","x":0,"y":0,"w":1,"h":1}]'),
-    ).toThrow('Element 0: svg must be a string')
+    expect(() => importJSON('[{"type":"symbol","symbolId":"a","x":0,"y":0,"w":1,"h":1}]')).toThrow(
+      'Element 0: svg must be a string',
+    )
   })
 
   it('fills in defaults for omitted optional fields', () => {
