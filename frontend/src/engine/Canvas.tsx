@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { registerShapes } from '../shapes'
 import { LINE_HEIGHT_FACTOR } from '../shapes/label'
 import { createText, measureText } from '../shapes/text'
@@ -18,11 +18,11 @@ import {
   toolReducer,
   TOOL_HOTKEYS,
 } from '../tools/state'
-import { screenToWorld, type Camera, initialCamera, panBy, zoomAt } from './camera'
+import { screenToWorld, worldToScreen, type Camera, initialCamera, panBy, zoomAt } from './camera'
 import { demoScene } from './demoScene'
 import { render } from './renderer'
 import { elementAtPoint, toLocalCoordinates } from './registry'
-import type { Element, ElementType, Point, Scene, Style } from './types'
+import type { Element, ElementType, Point, RemoteCursor, Scene, Style } from './types'
 import {
   expandGroups,
   groupElements,
@@ -106,6 +106,19 @@ function isTypingTarget(): boolean {
 interface CanvasProps {
   /** Initial elements; defaults to the Phase 1 demo scene. */
   scene?: Scene
+  /**
+   * Elements pushed in from outside (Phase 7.2 collab sync): replaces the
+   * current scene without recording local history or echoing back to the
+   * writer. `null`/undefined means "nothing to apply".
+   */
+  syncedElements?: Element[] | null
+  /**
+   * Other browsers' pointers (Phase 7.3), in world coordinates; each one
+   * is drawn as a labelled cursor that follows the camera.
+   */
+  cursors?: RemoteCursor[]
+  /** Reports this browser's pointer in world coords, or null on leave. */
+  onCursorMove?: (point: Point | null) => void
   /** Called whenever a drawn element has been committed. */
   onElementsChange?: (elements: Element[]) => void
   /** Called whenever the selection changes (also on clear). */
@@ -157,6 +170,9 @@ interface EditingState {
  */
 export default function Canvas({
   scene = demoScene,
+  syncedElements,
+  cursors,
+  onCursorMove,
   onElementsChange,
   onSelectionChange,
 }: CanvasProps) {
@@ -180,6 +196,17 @@ export default function Canvas({
   const [camera, setCamera] = useState<Camera>(initialCamera)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [elements, setElements] = useState<Element[]>(scene.elements)
+  /**
+   * A scene from another browser (collab sync, Phase 7.2) is adopted
+   * during render — React's documented alternative to a setState-in-effect:
+   * the identity guard makes it a single extra pass. It applies silently:
+   * no history entry and no onElementsChange echo back to the sync layer.
+   */
+  const [appliedSync, setAppliedSync] = useState<Element[] | null>(null)
+  if (syncedElements != null && syncedElements !== appliedSync) {
+    setAppliedSync(syncedElements)
+    setElements(syncedElements)
+  }
   const [draft, setDraftState] = useState<Element | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -196,6 +223,36 @@ export default function Canvas({
     setSymbolLoadListener(() => setSymbolTick((tick) => tick + 1))
     return () => setSymbolLoadListener(null)
   }, [])
+
+  // The imperative mirror of `elements` follows a synced scene too; refs
+  // may only be written in effects, and a layout effect keeps the mirror
+  // in step before any input event can observe the stale array.
+  useLayoutEffect(() => {
+    if (syncedElements) elementsRef.current = syncedElements
+  }, [syncedElements])
+
+  // Report this browser's pointer in world coordinates so peers can draw
+  // it (Phase 7.3). Kept apart from the main input effect: it re-attaches
+  // only when the callback or the camera changes, and the callback itself
+  // is rate limited upstream in `useCollab`.
+  useEffect(() => {
+    if (!onCursorMove) return
+    const element = canvasRef.current
+    if (!element) return
+    const report = (event: PointerEvent) => {
+      const rect = element.getBoundingClientRect()
+      onCursorMove(
+        screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }, camera),
+      )
+    }
+    const leave = () => onCursorMove(null)
+    element.addEventListener('pointermove', report)
+    element.addEventListener('pointerleave', leave)
+    return () => {
+      element.removeEventListener('pointermove', report)
+      element.removeEventListener('pointerleave', leave)
+    }
+  }, [onCursorMove, camera])
 
   const closeEditing = () => {
     editingRef.current = null
@@ -431,10 +488,7 @@ export default function Canvas({
 
     const worldPointFromEvent = (event: MouseEvent) => {
       const rect = canvas.getBoundingClientRect()
-      return screenToWorld(
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
-        camera,
-      )
+      return screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }, camera)
     }
 
     // Double-click a shape to edit its label, or empty canvas to add text.
@@ -685,7 +739,9 @@ export default function Canvas({
         const delta = { x: world.x - move.origin.x, y: world.y - move.origin.y }
         if (Math.abs(delta.x) + Math.abs(delta.y) > MOVE_THRESHOLD) move.moved = true
         if (move.moved) {
-          const next = resolveBindings(moveElements(move.snapshot, move.ids, moveDelta(move, world)))
+          const next = resolveBindings(
+            moveElements(move.snapshot, move.ids, moveDelta(move, world)),
+          )
           elementsRef.current = next
           setElements(next)
         }
@@ -755,9 +811,7 @@ export default function Canvas({
           box.w >= MIN_MARQUEE || box.h >= MIN_MARQUEE
             ? expandGroups(elementsRef.current, idsInBox(elementsRef.current, box))
             : []
-        applySelection(
-          marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked,
-        )
+        applySelection(marqueeDrag.additive ? unionSelection(selectedIds, picked) : picked)
         return
       }
 
@@ -793,7 +847,16 @@ export default function Canvas({
     // `camera`/`toolState`/`selectedIds` are dependencies so world-point
     // conversion, input modes and selection rules never go stale;
     // element/draft state is reached via refs.
-  }, [camera, toolState, selectedIds, snapEnabled, onElementsChange, onSelectionChange, openTextEditor, recordHistory])
+  }, [
+    camera,
+    toolState,
+    selectedIds,
+    snapEnabled,
+    onElementsChange,
+    onSelectionChange,
+    openTextEditor,
+    recordHistory,
+  ])
 
   /** Apply a style patch to the current selection (style panel). */
   const patchStyle = (patch: Partial<Style>) => {
@@ -843,6 +906,32 @@ export default function Canvas({
           setSelectedIds([placed.id])
         }}
       />
+      {/* Peers' pointers, transformed with the camera like the scene. */}
+      {cursors?.map((cursor) => {
+        const screen = worldToScreen(cursor, camera)
+        return (
+          <div
+            key={cursor.id}
+            className="remote-cursor"
+            data-testid="remote-cursor"
+            data-user={cursor.name}
+            style={{ left: screen.x, top: screen.y }}
+          >
+            <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true">
+              <path
+                d="M1 1 L1 15 L5 11.5 L7.5 17 L10 15.8 L7.5 10.5 L13 10.5 Z"
+                fill={cursor.color}
+                stroke="#ffffff"
+                strokeWidth="1"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className="remote-cursor-label" style={{ background: cursor.color }}>
+              {cursor.name}
+            </span>
+          </div>
+        )
+      })}
       <Toolbar
         active={toolState.active}
         onSelect={(tool) => dispatchTool({ type: 'activate', tool })}

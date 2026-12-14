@@ -16,6 +16,7 @@ dependencies = [
     "fastapi>=0.115",
     "lark>=1.2",
     "networkx>=3.2",
+    "pycrdt>=0.14",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.5",
     "pyjwt>=2.8",

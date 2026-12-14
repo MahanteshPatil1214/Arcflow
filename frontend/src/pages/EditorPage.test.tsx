@@ -9,12 +9,47 @@ import EditorPage from './EditorPage'
 /** Props the editor handed to the canvas, captured by the stub below. */
 const canvas = vi.hoisted(() => ({
   scene: null as unknown,
+  syncedElements: null as unknown,
+  cursors: null as unknown,
   onElementsChange: null as ((elements: unknown[]) => void) | null,
+  onCursorMove: null as ((point: unknown) => void) | null,
+}))
+
+// The collaboration hook (Phases 7.2 and 7.3) is stubbed: tests drive its
+// edges directly — `write` for local edits, `onScene` for remote scenes,
+// `onPeers` for presence.
+const collab = vi.hoisted(() => ({
+  write: vi.fn(),
+  setCursor: vi.fn(),
+  onScene: null as ((elements: unknown[]) => void) | null,
+  onPeers: null as ((peers: unknown[]) => void) | null,
+}))
+
+vi.mock('../collab/useCollab', () => ({
+  useCollab: (options: {
+    projectId?: string
+    user?: unknown
+    onScene: (elements: unknown[]) => void
+    onPeers?: (peers: unknown[]) => void
+  }) => {
+    collab.onScene = options.onScene
+    collab.onPeers = options.onPeers ?? null
+    return { write: collab.write, setCursor: collab.setCursor }
+  },
 }))
 
 vi.mock('../engine/Canvas', () => ({
-  default: (props: { scene: unknown; onElementsChange?: (elements: unknown[]) => void }) => {
+  default: (props: {
+    scene: unknown
+    syncedElements?: unknown
+    cursors?: unknown
+    onCursorMove?: (point: unknown) => void
+    onElementsChange?: (elements: unknown[]) => void
+  }) => {
     canvas.scene = props.scene
+    canvas.syncedElements = props.syncedElements ?? null
+    canvas.cursors = props.cursors ?? null
+    canvas.onCursorMove = props.onCursorMove ?? null
     canvas.onElementsChange = props.onElementsChange ?? null
     return <div data-testid="canvas" />
   },
@@ -66,7 +101,14 @@ describe('EditorPage', () => {
   beforeEach(() => {
     localStorage.clear()
     canvas.scene = null
+    canvas.syncedElements = null
+    canvas.cursors = null
     canvas.onElementsChange = null
+    canvas.onCursorMove = null
+    collab.write.mockClear()
+    collab.setCursor.mockClear()
+    collab.onScene = null
+    collab.onPeers = null
     fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
   })
@@ -137,6 +179,72 @@ describe('EditorPage', () => {
       scene: { elements },
       thumbnail: 'data:image/png;base64,THUMB',
     })
+  })
+
+  it('streams committed changes into the collaboration document', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const elements = [{ id: 'e1', type: 'rectangle' }]
+    act(() => canvas.onElementsChange?.(elements))
+
+    expect(collab.write).toHaveBeenCalledWith(elements)
+  })
+
+  it('applies a scene from another browser and autosaves it', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const remote = [{ id: 'remote-1', type: 'rectangle' }]
+    act(() => collab.onScene?.(remote))
+
+    // The canvas receives the scene as a prop and the save picks it up.
+    expect(canvas.syncedElements).toEqual(remote)
+    await waitFor(
+      () => expect(screen.getByTestId('save-state')).toHaveTextContent('All changes saved'),
+      { timeout: 4000 },
+    )
+    const patches = patchCalls(fetchMock)
+    expect(patches).toHaveLength(1)
+    const [, init] = patches[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string).scene).toEqual({ elements: remote })
+  })
+
+  it('shows collaborators as avatars and hands their cursors to the canvas', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    // Alone: no avatar strip, no cursors.
+    expect(screen.queryByTestId('presence-bar')).not.toBeInTheDocument()
+    expect(canvas.cursors).toEqual([])
+
+    const grace = {
+      user: { id: 'u2', name: 'Grace', color: '#059669' },
+      cursor: { x: 12, y: 34 },
+    }
+    const idle = { user: { id: 'u3', name: 'Ada', color: '#2563eb' }, cursor: null }
+    act(() => collab.onPeers?.([grace, idle]))
+
+    expect(screen.getByTestId('presence-bar')).toBeInTheDocument()
+    expect(screen.getAllByTestId('presence-avatar')).toHaveLength(2)
+    // Only the peer actually pointing at the canvas becomes a cursor.
+    expect(canvas.cursors).toEqual([{ id: 'u2', name: 'Grace', color: '#059669', x: 12, y: 34 }])
+  })
+
+  it('forwards pointer moves into the collaboration layer', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, PROJECT)))
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    expect(canvas.onCursorMove).toEqual(expect.any(Function))
+    act(() => canvas.onCursorMove?.({ x: 5, y: 6 }))
+    expect(collab.setCursor).toHaveBeenCalledWith({ x: 5, y: 6 })
+
+    act(() => canvas.onCursorMove?.(null))
+    expect(collab.setCursor).toHaveBeenCalledWith(null)
   })
 
   it('offers a retry after a failed save', async () => {
@@ -380,6 +488,8 @@ describe('EditorPage', () => {
     // The code view closes and the canvas remounts with the new scene.
     expect(screen.queryByTestId('code-panel')).not.toBeInTheDocument()
     await waitFor(() => expect(canvas.scene).toEqual({ elements: [PREVIEW_NODE] }))
+    // The generated scene also lands in the shared collaboration document.
+    expect(collab.write).toHaveBeenCalledWith([PREVIEW_NODE])
 
     await waitFor(
       () => expect(screen.getByTestId('save-state')).toHaveTextContent('All changes saved'),
@@ -389,6 +499,33 @@ describe('EditorPage', () => {
     expect(patches).toHaveLength(1)
     const [, init] = patches[0] as [string, RequestInit]
     expect(JSON.parse(init.body as string).scene).toEqual({ elements: [PREVIEW_NODE] })
+  })
+
+  it('does not let a stale remote scene survive the canvas remount', async () => {
+    // Regression guard: the remounted canvas starts with its sync guard
+    // cleared, so a remote scene received before a programmatic scene
+    // replacement must be dropped rather than applied over the new one.
+    withParseRoute([PREVIEW_NODE])
+    renderEditor()
+    await screen.findByRole('heading', { name: 'My diagram' })
+
+    const remote = [{ id: 'remote-1', type: 'rectangle' }]
+    act(() => collab.onScene?.(remote))
+    expect(canvas.syncedElements).toEqual(remote)
+
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('open-code'))
+    await user.click(screen.getByRole('textbox'))
+    await user.keyboard('node a API Gateway')
+
+    const preview = await screen.findByTestId('dsl-preview')
+    await waitFor(() => expect(preview).toHaveAttribute('data-element-count', '1'), {
+      timeout: 4000,
+    })
+    await user.click(screen.getByTestId('generate-to-canvas'))
+
+    await waitFor(() => expect(canvas.scene).toEqual({ elements: [PREVIEW_NODE] }))
+    expect(canvas.syncedElements).toBeNull()
   })
 
   /** Routes POST /diagrams/generate on top of the plain project GET. */

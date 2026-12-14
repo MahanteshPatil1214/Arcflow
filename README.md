@@ -11,9 +11,9 @@ A diagram and whiteboard application (Eraser.io / Excalidraw style) built from s
 ```
 arcflow/
 ├── frontend/            # Vite + TS + React (UI) + Canvas engine
-│   └── src/{engine,tools,shapes,ui,store,api}
+│   └── src/{pages,engine,tools,shapes,symbols,collab,ai,dsl,api}
 ├── backend/             # FastAPI
-│   └── app/{api,core,models,schemas,services,parsers}
+│   └── app/{api,core,libraries,models,schemas,services,parsers}
 ├── docs/
 │   ├── PLAN.md
 │   ├── DIAGRAM_SPEC.md
@@ -221,6 +221,36 @@ Generation is limited per user: `AI_RATE_LIMIT` requests per sliding minute
 (default 10) and `AI_DAILY_QUOTA` per UTC day (default 100) — over either
 the panel shows the limit message, and the response carries a `Retry-After`
 saying when a retry may succeed.
+
+## Real-time collaboration (Phase 7)
+
+Every open editor can hold a WebSocket to `WS /ws/projects/<id>` — the same
+JWT the REST API uses, passed as `?token=` because browsers cannot set an
+Authorization header on a socket. The server welcomes each connection, keeps
+it alive with a heartbeat ping (`WS_HEARTBEAT_SECONDS`, default 30) and
+tracks one room per project: a socket that fails auth or does not own the
+project is closed with 4401/4404 and never joins a room.
+
+Edits then sync live: the scene is a Yjs document (`yjs` in the browser,
+`pycrdt` on the server) spoken over the socket in the y-websocket wire
+format — `[type][subtype][varint][payload]`, type 0 sync and type 1
+awareness. The server opens each handshake with a sync step1, applies
+incoming updates to the project's shared document and relays them to the
+rest of the room, so a shape drawn in one browser appears in every other
+browser on that project. The CRDT merges concurrent edits per element —
+adds and edits from two browsers at once all survive — and awareness
+frames carry presence: each browser publishes its identity and pointer,
+so every other browser draws that person's cursor and lists them as an
+avatar in the header (Phase 7.3). The server remembers each socket's
+latest awareness frame and replays it to late joiners so no cursor is
+ever missed.
+
+Projects can be shared with view or edit links (Phase 7.4): the owner
+mints unguessable share tokens through `POST /projects/<id>/shares`,
+and the server enforces the role on the project routes and the
+collaboration socket — a view link reads but cannot write, an edit link
+reads and writes, and a revoked link stops working at once. The shared
+document lives in memory for now; Phase 7.5 persists it.
 
 ## License
 

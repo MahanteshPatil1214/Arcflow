@@ -10,12 +10,7 @@ import {
 } from '../shapes/symbol'
 import { SYMBOL_MIME } from '../symbols/catalog'
 import { loadLucideIcons } from '../symbols/lucideIcons'
-import {
-  createDefaultStyle,
-  type ArrowElement,
-  type Element,
-  type RectangleElement,
-} from './types'
+import { createDefaultStyle, type ArrowElement, type Element, type RectangleElement } from './types'
 
 function setup() {
   const onElementsChange = vi.fn()
@@ -400,12 +395,7 @@ describe('Canvas selection and move', () => {
     return onSelectionChange.mock.calls.at(-1)?.[0] ?? null
   }
 
-  function click(
-    canvas: HTMLElement,
-    x: number,
-    y: number,
-    options: Record<string, unknown> = {},
-  ) {
+  function click(canvas: HTMLElement, x: number, y: number, options: Record<string, unknown> = {}) {
     fireEvent.pointerDown(canvas, {
       button: 0,
       pointerId: 1,
@@ -793,9 +783,7 @@ describe('Canvas style panel', () => {
     const elements: Element[] = onElementsChange.mock.calls.at(-1)?.[0] ?? []
     expect(elements.find((el) => el.id === 't')?.style.fontSize).toBe(32)
     // Non-selected element untouched
-    expect(elements.find((el) => el.id === 'a')?.style.fontSize).toBe(
-      createDefaultStyle().fontSize,
-    )
+    expect(elements.find((el) => el.id === 'a')?.style.fontSize).toBe(createDefaultStyle().fontSize)
   })
 })
 
@@ -816,7 +804,11 @@ describe('Canvas bound connectors', () => {
   function setup() {
     const onElementsChange = vi.fn()
     render(
-      <Canvas scene={{ elements: [rectA] }} onElementsChange={onElementsChange} onSelectionChange={vi.fn()} />,
+      <Canvas
+        scene={{ elements: [rectA] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={vi.fn()}
+      />,
     )
     return { canvas: screen.getByTestId('canvas'), onElementsChange }
   }
@@ -892,7 +884,11 @@ describe('Canvas undo and redo', () => {
   function setup() {
     const onElementsChange = vi.fn()
     render(
-      <Canvas scene={{ elements: [rectA] }} onElementsChange={onElementsChange} onSelectionChange={vi.fn()} />,
+      <Canvas
+        scene={{ elements: [rectA] }}
+        onElementsChange={onElementsChange}
+        onSelectionChange={vi.fn()}
+      />,
     )
     return { canvas: screen.getByTestId('canvas'), onElementsChange }
   }
@@ -1125,9 +1121,7 @@ describe('Canvas clipboard, grouping, z-order and snap', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Rect' }))
     drag(canvas, 13, 17, 47, 53)
-    const drawn = lastElements(onElementsChange).find(
-      (el) => el.id !== 'a' && el.id !== 'b',
-    )
+    const drawn = lastElements(onElementsChange).find((el) => el.id !== 'a' && el.id !== 'b')
     expect(drawn).toMatchObject({ x: 10, y: 20, w: 40, h: 30 })
 
     // Move it: primary (10,20) + raw delta (11,11) snaps to (20,30).
@@ -1277,10 +1271,7 @@ describe('Canvas symbol rendering', () => {
     svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24"/></svg>',
   }
 
-  const originalContext = Object.getOwnPropertyDescriptor(
-    HTMLCanvasElement.prototype,
-    'getContext',
-  )
+  const originalContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')
   const originalObserver = (window as unknown as { ResizeObserver?: unknown }).ResizeObserver
 
   /** jsdom has no ResizeObserver; report a fixed viewport once observed. */
@@ -1502,5 +1493,83 @@ describe('Canvas symbol drag and drop', () => {
       w: SYMBOL_SIZE,
       h: SYMBOL_SIZE,
     })
+  })
+})
+
+describe('Canvas presence', () => {
+  beforeEach(stubCanvas)
+
+  it('draws a peer cursor at its position in the scene', () => {
+    render(
+      <Canvas
+        scene={{ elements: [] }}
+        cursors={[{ id: 'u2', name: 'Grace', color: '#059669', x: 40, y: 60 }]}
+      />,
+    )
+
+    const cursor = screen.getByTestId('remote-cursor')
+    expect(cursor).toHaveAttribute('data-user', 'Grace')
+    expect(cursor).toHaveTextContent('Grace')
+    // The camera starts at the origin, so scene and screen coordinates match.
+    expect(cursor).toHaveStyle({ left: '40px', top: '60px' })
+  })
+
+  it('reports the pointer in scene coordinates and clears it on leave', () => {
+    const onCursorMove = vi.fn()
+    render(<Canvas scene={{ elements: [] }} onCursorMove={onCursorMove} />)
+    const canvas = screen.getByTestId('canvas')
+
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 100, clientY: 50 })
+    expect(onCursorMove).toHaveBeenLastCalledWith({ x: 100, y: 50 })
+
+    fireEvent.pointerLeave(canvas)
+    expect(onCursorMove).toHaveBeenLastCalledWith(null)
+  })
+
+  it('draws nothing when no peers are present', () => {
+    render(<Canvas scene={{ elements: [] }} cursors={[]} />)
+    expect(screen.queryByTestId('remote-cursor')).not.toBeInTheDocument()
+  })
+})
+
+describe('Canvas collaboration sync', () => {
+  beforeEach(stubCanvas)
+
+  const SYNCED: RectangleElement = {
+    id: 'remote-1',
+    type: 'rectangle',
+    x: 10,
+    y: 10,
+    w: 100,
+    h: 50,
+    rotation: 0,
+    text: 'from a friend',
+    style: createDefaultStyle(),
+  }
+
+  it('applies a scene pushed in from outside without echoing it back', () => {
+    const onElementsChange = vi.fn()
+    const { rerender } = render(
+      <Canvas scene={{ elements: [] }} onElementsChange={onElementsChange} />,
+    )
+    const canvas = screen.getByTestId('canvas')
+
+    rerender(
+      <Canvas
+        scene={{ elements: [] }}
+        syncedElements={[SYNCED]}
+        onElementsChange={onElementsChange}
+      />,
+    )
+    // The remote scene itself is not echoed back to the sync layer …
+    expect(onElementsChange).not.toHaveBeenCalled()
+
+    // … but the canvas now holds it: the next local draw commits both.
+    fireEvent.keyDown(window, { code: 'KeyR' })
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 20, clientY: 20 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 120, clientY: 90 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+
+    expect(committedElements(onElementsChange).map((element) => element.id)).toContain('remote-1')
   })
 })

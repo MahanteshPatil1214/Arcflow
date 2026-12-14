@@ -23,6 +23,20 @@ export interface ProjectVersionSummary {
   created_at: string
 }
 
+export interface Share {
+  id: string
+  project_id: string
+  token: string
+  role: 'view' | 'edit'
+  created_at: string
+  /** URL a recipient opens to view or edit the shared project. */
+  url: string
+}
+
+export interface ShareList {
+  items: Share[]
+}
+
 export function listProjects(): Promise<ProjectSummary[]> {
   return apiRequest<ProjectSummary[]>('/projects')
 }
@@ -77,4 +91,25 @@ export function restoreVersion(id: string, versionId: string): Promise<Project> 
 
 export async function deleteProject(id: string): Promise<void> {
   await apiRequest<void>(`/projects/${id}`, { method: 'DELETE' })
+}
+
+/** Share links (Phase 7.4). All three are owner-scoped server-side. */
+
+export interface ShareCreate {
+  role?: 'view' | 'edit'
+}
+
+export function createShare(id: string, role?: 'view' | 'edit'): Promise<Share> {
+  return apiRequest<Share>(`/projects/${id}/shares`, {
+    method: 'POST',
+    body: { role },
+  })
+}
+
+export function listShares(id: string): Promise<ShareList> {
+  return apiRequest<ShareList>(`/projects/${id}/shares`)
+}
+
+export function deleteShare(id: string, shareId: string): Promise<void> {
+  return apiRequest<void>(`/projects/${id}/shares/${shareId}`, { method: 'DELETE' })
 }

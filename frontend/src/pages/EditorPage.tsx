@@ -4,7 +4,7 @@
  * a version history the user can snapshot and restore from.
  */
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   createVersion,
@@ -15,9 +15,14 @@ import {
   type ProjectVersionSummary,
 } from '../api/projects'
 import { errorMessage } from '../auth/errorMessage'
+import { useAuth } from '../auth/context'
 import AccountMenu from '../components/AccountMenu'
+import PresenceBar from '../collab/PresenceBar'
+import ShareDialog from '../collab/ShareDialog'
+import { cursorsOf, presenceFor, type Peer } from '../collab/presence'
+import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
-import type { Element } from '../engine/types'
+import type { Element, Point } from '../engine/types'
 import AiPanel from '../ai/AiPanel'
 import type { GeneratedDiagram } from '../ai/api'
 import CodePanel from '../dsl/CodePanel'
@@ -65,6 +70,11 @@ export default function EditorPage() {
   const [codeOpen, setCodeOpen] = useState(false)
   // The AI prompt panel: mutually exclusive with the code view.
   const [aiOpen, setAiOpen] = useState(false)
+  // The share dialog (Phase 7.4): create and manage view/edit links.
+  const [shareOpen, setShareOpen] = useState(false)
+  // A scene that arrived from another browser (Phase 7.2): handed to the
+  // canvas as a prop, which applies it without echoing back.
+  const [syncedElements, setSyncedElements] = useState<Element[] | null>(null)
   const [versions, setVersions] = useState<ProjectVersionSummary[] | null>(null)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -99,26 +109,56 @@ export default function EditorPage() {
     }
   }, [projectId])
 
-  const handleElementsChange = useCallback(
+  /** A scene from another browser: show it and autosave it (Phase 7.2). */
+  const handleRemoteScene = useCallback(
     (elements: Element[]) => {
+      setSyncedElements(elements)
       queue(elements, generateThumbnail(elements) ?? undefined)
     },
     [queue],
+  )
+
+  // Presence (Phase 7.3): who else is here, and where their pointer is.
+  const { user } = useAuth()
+  const presence = useMemo(() => (user === null ? null : presenceFor(user)), [user])
+  const [peers, setPeers] = useState<Peer[]>([])
+  const handlePeers = useCallback((next: Peer[]) => setPeers(next), [])
+
+  const collab = useCollab({
+    projectId,
+    user: presence,
+    onScene: handleRemoteScene,
+    onPeers: handlePeers,
+  })
+  const handleCursor = useCallback((point: Point | null) => collab.setCursor(point), [collab])
+  const cursors = useMemo(() => cursorsOf(peers), [peers])
+
+  const handleElementsChange = useCallback(
+    (elements: Element[]) => {
+      collab.write(elements)
+      queue(elements, generateThumbnail(elements) ?? undefined)
+    },
+    [collab, queue],
   )
 
   /**
    * Replace the canvas scene with a generated diagram (Phases 5.6 and 6.3):
    * the new scene gets autosaved — the overwritten state is checkpointed
    * into version history by the usual save path — and the canvas remounts.
+   * The shared collaboration document learns about it too (Phase 7.2).
    */
   const applyGenerated = useCallback(
     (elements: Element[]) => {
+      collab.write(elements)
       const scene = { elements }
       setProject((current) => (current === null ? current : { ...current, scene }))
+      // The remounted canvas starts with `appliedSync` cleared, so a stale
+      // remote scene must go too or it would be applied over this one.
+      setSyncedElements(null)
       setCanvasKey((key) => key + 1) // remount the canvas with the new scene
       queue(elements, generateThumbnail(elements) ?? undefined)
     },
-    [queue],
+    [collab, queue],
   )
 
   /** One-way code-to-canvas sync (Phase 5.6): the last valid diagram wins. */
@@ -167,6 +207,8 @@ export default function EditorPage() {
         const restored = await restoreVersion(projectId, versionId)
         reset() // drop local edits that would overwrite the restored scene
         setProject(restored)
+        collab.write(restored.scene.elements) // peers converge on it too
+        setSyncedElements(null) // never re-apply a stale remote scene below
         setCanvasKey((key) => key + 1)
         await loadVersions() // the pre-restore snapshot appears here
       } catch (thrown: unknown) {
@@ -175,7 +217,7 @@ export default function EditorPage() {
         setBusy(false)
       }
     },
-    [projectId, reset, loadVersions],
+    [projectId, collab, reset, loadVersions],
   )
 
   // A route without an id can never load; say so without an effect.
@@ -251,10 +293,33 @@ export default function EditorPage() {
         >
           History
         </button>
+        <button
+          type="button"
+          className="header-action"
+          onClick={() => setShareOpen(true)}
+        >
+          Share
+        </button>
+        <PresenceBar peers={peers} />
         <AccountMenu />
       </header>
 
-      <Canvas key={canvasKey} scene={project.scene} onElementsChange={handleElementsChange} />
+      {shareOpen && (
+        <ShareDialog
+          projectId={projectId}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      <Canvas
+        key={canvasKey}
+        scene={project.scene}
+        syncedElements={syncedElements}
+        cursors={cursors}
+        onCursorMove={handleCursor}
+        onElementsChange={handleElementsChange}
+      />
 
       {codeOpen && projectId && (
         <CodePanel
