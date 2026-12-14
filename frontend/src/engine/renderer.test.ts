@@ -19,6 +19,7 @@ function mockContext() {
     arc: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
+    drawImage: vi.fn(),
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,

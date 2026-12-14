@@ -47,6 +47,45 @@ def test_create_project_starts_with_an_empty_scene(client) -> None:
     assert project["updated_at"]
 
 
+def test_create_project_from_a_template_scene(client) -> None:
+    headers = auth_headers(client, EMAIL)
+    scene = {
+        "elements": [
+            {
+                "id": "e1",
+                "type": "rectangle",
+                "x": 10,
+                "y": 20,
+                "w": 100,
+                "h": 50,
+                "rotation": 0,
+                "text": "Template node",
+                "style": {
+                    "stroke": "#1e293b",
+                    "fill": "none",
+                    "strokeWidth": 2,
+                    "opacity": 1,
+                    "fontFamily": "system-ui, sans-serif",
+                    "fontSize": 16,
+                    "textAlign": "center",
+                },
+            }
+        ]
+    }
+
+    response = client.post(
+        "/projects",
+        json={"name": "From template", "scene": scene},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    project = response.json()
+
+    assert project["name"] == "From template"
+    assert project["scene"] == scene
+    assert project["id"]
+
+
 def test_create_requires_authentication(client) -> None:
     assert client.post("/projects", json={"name": "Diagram"}).status_code == 401
 

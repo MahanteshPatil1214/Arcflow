@@ -19,6 +19,8 @@ import { useAuth } from '../auth/context'
 import AccountMenu from '../components/AccountMenu'
 import PresenceBar from '../collab/PresenceBar'
 import ShareDialog from '../collab/ShareDialog'
+import ShortcutHelp from '../components/ShortcutHelp'
+import ThemeToggle from '../components/ThemeToggle'
 import { cursorsOf, presenceFor, type Peer } from '../collab/presence'
 import { useCollab } from '../collab/useCollab'
 import Canvas from '../engine/Canvas'
@@ -27,7 +29,8 @@ import AiPanel from '../ai/AiPanel'
 import type { GeneratedDiagram } from '../ai/api'
 import CodePanel from '../dsl/CodePanel'
 import { useAutosave, type SaveStatus } from '../hooks/useAutosave'
-import { generateThumbnail } from '../thumbnails/generateThumbnail'
+import { generateThumbnail, renderSceneToPng } from '../thumbnails/generateThumbnail'
+import { exportProjectPdf } from '../api/projects'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -72,6 +75,8 @@ export default function EditorPage() {
   const [aiOpen, setAiOpen] = useState(false)
   // The share dialog (Phase 7.4): create and manage view/edit links.
   const [shareOpen, setShareOpen] = useState(false)
+  // The shortcut help dialog (Phase 8.2).
+  const [shortcutOpen, setShortcutOpen] = useState(false)
   // A scene that arrived from another browser (Phase 7.2): handed to the
   // canvas as a prop, which applies it without echoing back.
   const [syncedElements, setSyncedElements] = useState<Element[] | null>(null)
@@ -97,6 +102,17 @@ export default function EditorPage() {
     return () => {
       cancelled = true
     }
+  }, [projectId])
+
+  // Open shortcut help with `?` (Phase 8.2).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        setShortcutOpen(true)
+      }
+    }
+    if (projectId) window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
   }, [projectId])
 
   const loadVersions = useCallback(async () => {
@@ -198,6 +214,21 @@ export default function EditorPage() {
     }
   }, [projectId, flush, showHistory, loadVersions])
 
+  const handleExport = useCallback(async () => {
+    if (!projectId || project === null) return
+    setBusy(true)
+    setHistoryError(null)
+    try {
+      const rendered = renderSceneToPng(project.scene.elements)
+      if (!rendered) throw new Error('Could not render the scene')
+      await exportProjectPdf(projectId, rendered.png, rendered.width, rendered.height)
+    } catch (thrown: unknown) {
+      setHistoryError(errorMessage(thrown))
+    } finally {
+      setBusy(false)
+    }
+  }, [projectId, project, setBusy, setHistoryError])
+
   const handleRestore = useCallback(
     async (versionId: string) => {
       if (!projectId) return
@@ -293,24 +324,30 @@ export default function EditorPage() {
         >
           History
         </button>
+        <button type="button" className="header-action" onClick={() => setShareOpen(true)}>
+          Share
+        </button>
         <button
           type="button"
           className="header-action"
-          onClick={() => setShareOpen(true)}
+          onClick={handleExport}
+          data-testid="export-pdf"
         >
-          Share
+          Export PDF
         </button>
+        <button type="button" className="header-action" onClick={() => setShortcutOpen(true)}>
+          Shortcuts
+        </button>
+        <ThemeToggle />
         <PresenceBar peers={peers} />
         <AccountMenu />
       </header>
 
       {shareOpen && (
-        <ShareDialog
-          projectId={projectId}
-          open={shareOpen}
-          onClose={() => setShareOpen(false)}
-        />
+        <ShareDialog projectId={projectId} open={shareOpen} onClose={() => setShareOpen(false)} />
       )}
+
+      {shortcutOpen && <ShortcutHelp open={shortcutOpen} onClose={() => setShortcutOpen(false)} />}
 
       <Canvas
         key={canvasKey}

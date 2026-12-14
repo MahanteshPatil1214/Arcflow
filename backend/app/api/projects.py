@@ -76,8 +76,13 @@ def create_project(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Project:
-    """Create a project for the current user with an empty scene."""
-    project = Project(name=payload.name, owner_id=user.id, scene=empty_scene())
+    """Create a project for the current user, optionally starting from a
+    template scene (Phase 8.1)."""
+    project = Project(
+        name=payload.name,
+        owner_id=user.id,
+        scene=payload.scene if payload.scene is not None else empty_scene(),
+    )
     db.add(project)
     db.commit()
     db.refresh(project)
